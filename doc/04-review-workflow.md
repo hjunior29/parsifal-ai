@@ -152,7 +152,10 @@ Prerequisites: sources, articles, ≥1 accepted article, ≥1 extraction field.
   the figure or table) posts `save_data_extraction_evidence`; a value without
   evidence is flagged and the heading counts them; "mark as done" toggles
   `finished_data_extraction` (`save_data_extraction_status`), refused while a
-  value has no evidence. Tabs todo/done/all.
+  value has no evidence. Tabs todo/done/all. *Delete Data* (by *Export
+  Data*, and at the foot of each study's form) deletes the extracted values
+  with their evidence, or only the evidence, of every study or one, of the
+  fields checked (`clear_data_extraction`); the form and its fields stay.
 - `export_data_extraction` → `.xls` matrix article × field, each field
   followed by its evidence.
 - K 6.4.2 standard items (reviewer name, extraction date, notes) are not

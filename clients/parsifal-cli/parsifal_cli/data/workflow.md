@@ -77,7 +77,9 @@ parsifal me
    `quality summary --review R` shows scores against the cutoff. Final selection = accepted AND score > cutoff.
 6. Data extraction (final selection): `extraction set --review R --article A --field-id F --value "..." --evidence "..."`
    (`--values id --values id` for select-many), then `extraction done --review R --article A` (every value needs
-   its evidence).
+   its evidence). To start the extraction over without touching the form (the field ids stay), `extraction clear
+   --review R --all-studies` deletes the values with their evidence (`--evidence-only`: only the evidence); or of
+   `--article-ids` only, and of `--field-ids` only. Only when the human asks.
 7. Optional — process checklist (Petersen): `checklist set --review R --key search_database --applied --notes "..."`.
 
 ## 3. Analysis and reporting

@@ -1,7 +1,8 @@
 {% comment %}
   The panels of Data Extraction (extraction_panels): one per study, its form closed until its heading is clicked,
   with how many fields have a value and the link to mark it as done. Each value is saved as soon as it changes, and
-  so is its evidence: where the study supports it. A study is done only when each value has its evidence.
+  so is its evidence: where the study supports it. A study is done only when each value has its evidence. Its data
+  can be deleted (partial_conducting_data_extraction_clear.html).
 {% endcomment %}
 <div class="panel-group">
   {% for panel in extraction_panels %}
@@ -23,6 +24,11 @@
               </div>
             </div>
           {% endfor %}
+          <div class="text-right">
+            <button type="button" class="btn btn-link btn-xs js-clear-extraction" data-article-id="{{ panel.study.id }}" data-title="{{ panel.study.title }}">
+              <span class="glyphicon glyphicon-trash"></span> Delete this study's data
+            </button>
+          </div>
         </div>
       </div>
     </div>

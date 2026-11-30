@@ -1200,6 +1200,24 @@ OPERATIONS = (
         (REVIEW, ARTICLE, B("done", BOOL)),
     ),
     Operation(
+        "extraction_clear",
+        "POST",
+        "/reviews/{review_id}/extraction/clear",
+        ("extraction",),
+        "clear",
+        "Delete extracted values with their evidence (or only the evidence), keeping the fields and their ids: of "
+        "some studies (--article-ids) or every one (--all-studies), of every field or some. Those studies go back "
+        "to not done.",
+        (
+            REVIEW,
+            B("article_ids", LIST_INT, help="These studies (repeat); or --all-studies."),
+            B("all_studies", BOOL, help="Every study of the review."),
+            B("field_ids", LIST_INT, help="Only these fields (repeat); every field when left out."),
+            B("evidence_only", BOOL, help="Delete only the evidence; the values stay."),
+        ),
+        destructive=True,
+    ),
+    Operation(
         "extraction_studies",
         "GET",
         "/reviews/{review_id}/extraction/studies",

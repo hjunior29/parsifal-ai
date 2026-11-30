@@ -447,6 +447,7 @@ def data_extraction(request, username, review_name):
         studies_to_extract = extraction.extraction_list(review, query=query, done=is_finished)
         context.update(_paginate(request, studies_to_extract, "extraction_per_page"))
         context["extraction_panels"] = extraction_panels(review, context["page"])
+        context["extraction_fields"] = codes.fields(review)
         context["has_quality_assessment"] = review.has_quality_assessment_checklist()
     if request.GET.get("part") == "list":
         return render(request, "conducting/partial_conducting_data_extraction_list.html", context)
@@ -1572,6 +1573,41 @@ def save_data_extraction_evidence(request):
         return HttpResponseBadRequest(str(error))
     except KeyError:
         return HttpResponseBadRequest()
+
+
+@author_required
+@login_required
+@require_POST
+def clear_data_extraction(request):
+    """
+    Delete extracted data (Data Extraction's Delete data window): the values with their evidence, or only the
+    evidence (``what=evidence``); of every study or one (``article-id``), of every field or the ones checked.
+    """
+    review = request.review
+    page = r("data_extraction", args=(review.author.username, review.name))
+    tab = request.POST.get("tab")
+    if tab in ("todo", "done", "all"):
+        page += f"?tab={tab}"
+    chosen = request.POST.getlist("field-ids")
+    if not chosen:
+        messages.error(request, "Choose the fields whose data is deleted.")
+        return redirect(page)
+    every_field = set(chosen) >= {str(pk) for pk in review.dataextractionfield_set.values_list("pk", flat=True)}
+    article_id = request.POST.get("article-id")
+    try:
+        result = extraction.clear_values(
+            review=review,
+            article_ids=[article_id] if article_id else None,
+            all_studies=not article_id,
+            field_ids=None if every_field else chosen,
+            evidence_only=request.POST.get("what") == "evidence",
+            actor=request.user,
+        )
+    except DomainError as error:
+        messages.error(request, str(error))
+        return redirect(page)
+    (messages.success if result["studies"] else messages.info)(request, result["message"])
+    return redirect(page)
 
 
 @author_required

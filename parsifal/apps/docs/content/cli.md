@@ -46,7 +46,7 @@ parameters in kebab-case; `--review` accepts a numeric id or `author/slug`.
 | `quality` | `question …`, `answer …`, `max-score`, `set-cutoff`, `summary`, `studies`, `get`, `assess` |
 | `threat` | `types`, `list`, `create`, `update`, `delete`, `draft` (rapid reviews: from the concessions) (threats to validity) |
 | `manuscript` | `list`, `create`, `update`, `delete`; `version upload --file [--notes]`, `version download -o FILE`, `version delete` |
-| `extraction` | `field …`, `get`, `set` (`--evidence`), `evidence`, `done`, `studies` |
+| `extraction` | `field …`, `get`, `set` (`--evidence`), `evidence`, `done`, `clear` (`--article-ids` or `--all-studies`, `--field-ids`, `--evidence-only`), `studies` |
 | `article` | `list`, `create`, `get`, `update`, `delete`, `set-status`, `import`, `import-file` (both take `--searched-at`, the source's date of search), `duplicates`, `resolve-duplicates`, `delete-batch`, `clear`, `star`/`unstar` (`--article`; `list --starred` shows the starred ones); `article pdf upload|download|delete` (the study's PDF: `--article`, `--file` / `-o FILE`) |
 | `test-set`, `checklist` | optional steps — see [Classification and search evaluation](/docs/classification/) |
 | `decision` | `list`, `record`, `remove-mine`, `article`, `summary`, `agreement`, `disagreements`, `consolidate` |

@@ -188,6 +188,53 @@ class TestDataExtractionViews(ConductingActionsTestCase):
         self.assertEqual(400, response.status_code)
 
 
+class TestClearDataExtraction(ConductingActionsTestCase):
+    def setUp(self):
+        super().setUp()
+        self.article = ArticleFactory(review=self.review, source=self.source, status="A", title="A study")
+        self.other = ArticleFactory(review=self.review, source=self.source, status="A")
+        self.country = DataExtractionFieldFactory(review=self.review, description="Country")
+        self.year = DataExtractionFieldFactory(review=self.review, description="Year")
+        for article in (self.article, self.other):
+            for field in (self.country, self.year):
+                DataExtraction.objects.create(article=article, field=field, value="x", evidence="p. 1")
+        self.page = reverse("data_extraction", args=(self.review.author.username, self.review.name))
+
+    def clear(self, fields=None, **data):
+        fields = [self.country.pk, self.year.pk] if fields is None else fields
+        return self.post("clear_data_extraction", **{"field-ids": fields, "tab": "all", **data})
+
+    def test_the_page_offers_it(self):
+        response = self.client.get(self.page, {"tab": "all"})
+        self.assertContains(response, 'id="clear-extraction"')
+        self.assertContains(response, f'data-article-id="{self.article.pk}" data-title="A study"')
+        self.assertContains(response, f'name="field-ids" value="{self.country.pk}" checked', html=False)
+
+    def test_one_study_every_field(self):
+        response = self.clear(**{"article-id": self.article.pk})
+        self.assertRedirects(response, f"{self.page}?tab=all", fetch_redirect_response=False)
+        self.assertEqual({self.other.pk}, set(DataExtraction.objects.values_list("article_id", flat=True)))
+        self.assertIn("Deleted 2 extracted values and 2 evidence texts of 1 study", self.messages(response))
+
+    def test_every_study_one_field_only_the_evidence(self):
+        response = self.clear(fields=[self.year.pk], what="evidence")
+        self.assertIn("(the values stay)", self.messages(response))
+        self.assertEqual(4, DataExtraction.objects.count())
+        self.assertEqual(
+            {self.year.pk}, set(DataExtraction.objects.filter(evidence="").values_list("field", flat=True))
+        )
+
+    def test_no_field_chosen_or_another_reviews_study(self):
+        self.assertIn("Choose the fields", self.messages(self.clear(fields=[])))
+        self.assertIn("not found", self.messages(self.clear(**{"article-id": self.foreign_article.pk})))
+        self.assertEqual(4, DataExtraction.objects.exclude(evidence="").count())
+        url = reverse("reviews:conducting:clear_data_extraction")
+        self.assertEqual(405, self.client.get(url, {"review-id": self.review.pk}).status_code)
+
+    def messages(self, response):
+        return " ".join(str(message) for message in response.wsgi_request._messages)
+
+
 class TestDuplicatesViews(ConductingActionsTestCase):
     def test_resolve_all_and_one(self):
         a1 = ArticleFactory(review=self.review, source=self.source, title="Same Title")

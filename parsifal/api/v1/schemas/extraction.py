@@ -77,6 +77,23 @@ class DoneIn(Schema):
     done: bool = True
 
 
+class ClearIn(Schema):
+    """Whose data is deleted: ``article_ids`` or ``all_studies`` (one of them); every field's, or ``field_ids``'."""
+
+    article_ids: list[int] | None = None
+    all_studies: bool = False
+    field_ids: list[int] | None = None
+    evidence_only: bool = False  # only the evidence: the values stay
+
+
+class ClearOut(Schema):
+    values: int  # values deleted
+    evidence: int  # evidence texts deleted
+    studies: int  # the studies they belonged to
+    undone: int  # of those, the ones that were done and went back to not done
+    message: str
+
+
 class ExtractionStudyOut(Schema):
     """A study of Data Extraction's list."""
 

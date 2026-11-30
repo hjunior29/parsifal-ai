@@ -189,6 +189,7 @@ Action endpoints under `/reviews/conducting/`, guard **A** unless noted:
 | `save_data_extraction/` | POST | `article-id`, `field-id`, `value` | Upsert + `set_value`; empty; 400 with error text on coercion failure (checks `article.review`) |
 | `save_data_extraction_evidence/` | POST | `review-id`, `article-id`, `field-id`, `evidence` | `services.extraction.set_evidence`; empty; 400 with the error text |
 | `save_data_extraction_status/` | POST | `review-id`, `article-id`, `action` (`mark_as_done` / other) | toggles `finished_data_extraction` (`services.extraction.mark_done`, scoped); 400 while a value has no evidence |
+| `clear_data_extraction/` | POST | `review-id`, `article-id` (empty: every study), `field-ids` (the fields checked), `what` (`values` or `evidence`), `tab` | `services.extraction.clear_values` (*Delete Data* window); a message, back to the tab |
 | `export_data_extraction/` | POST | `review-id` | `data_extraction.xls` (final selection, each field followed by its evidence) |
 | `articles_selection_chart/` | GET | `review-id` | text `Source:total:accepted,…` (guard A since phase 0) |
 | `save_prisma_settings/` | POST | `review-id`, `not-retrieved-criteria-id` (empty: none) | JSON: the PRISMA diagram's numbers (`analytics.prisma`) |

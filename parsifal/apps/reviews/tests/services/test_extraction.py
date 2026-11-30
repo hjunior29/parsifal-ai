@@ -155,8 +155,8 @@ class TestValues(TestCase):
         self.assertEqual(datetime.date(2021, 1, 2), rows[0]["extraction"].get_value())
 
 
-class TestEvidence(TestCase):
-    """Each value extracted comes with its evidence: the study is done only when every value has one."""
+class ExtractionTestCase(TestCase):
+    """A study of the final selection and a form of three fields: a text, a number and a select-many."""
 
     @classmethod
     def setUpTestData(cls):
@@ -177,6 +177,10 @@ class TestEvidence(TestCase):
 
     def done(self):
         return extraction.mark_done(review=self.review, article_id=self.article.pk)
+
+
+class TestEvidence(ExtractionTestCase):
+    """Each value extracted comes with its evidence: the study is done only when every value has one."""
 
     def test_a_value_with_its_evidence(self):
         row = self.set(self.country, value="Brazil", evidence="  p. 3, Table 2: participants from Brazil  ")
@@ -254,6 +258,78 @@ class TestEvidence(TestCase):
         self.assertEqual(
             [{"key": "evidence", "field": "Evidence", "before": "Abstract", "after": "Section 2"}], events[1].changes
         )
+
+
+class TestClearValues(ExtractionTestCase):
+    """The extracted data deleted, keeping the form and its fields."""
+
+    def setUp(self):
+        self.other = ArticleFactory(review=self.review, source=self.source, status="A", title="Another study")
+        self.set(self.country, value="Brazil", evidence="p. 3")
+        self.set(self.methods, values=[self.survey.pk], evidence="Section 2")
+        self.done()
+        extraction.set_value(
+            review=self.review, article_id=self.other.pk, field_id=self.country.pk, value="Chile", evidence="p. 1"
+        )
+
+    def clear(self, **kwargs):
+        return extraction.clear_values(review=self.review, **kwargs)
+
+    def test_values_and_evidence_of_one_field(self):
+        result = self.clear(all_studies=True, field_ids=[self.country.pk])
+        self.assertEqual(
+            {"values": 2, "evidence": 2, "studies": 2, "undone": 1},
+            {name: result[name] for name in ("values", "evidence", "studies", "undone")},
+        )
+        self.assertEqual(
+            "Deleted 2 extracted values and 2 evidence texts of 2 studies; 1 study went back to not done.",
+            result["message"],
+        )
+        self.assertEqual([self.methods.pk], list(DataExtraction.objects.values_list("field_id", flat=True)))
+        self.article.refresh_from_db()
+        self.assertFalse(self.article.finished_data_extraction)
+        self.assertEqual(3, self.review.dataextractionfield_set.count())  # the form stays
+        event = self.review.events.order_by("pk").last()
+        self.assertEqual((result["message"], ["Country"]), (event.summary, event.items))
+        self.assertEqual({self.article.pk, self.other.pk}, set(event.articles.values_list("pk", flat=True)))
+
+    def test_everything_of_one_study(self):
+        result = self.clear(article_ids=[self.article.pk])
+        self.assertEqual((2, 2, 1, 1), (result["values"], result["evidence"], result["studies"], result["undone"]))
+        self.assertEqual([self.other.pk], list(DataExtraction.objects.values_list("article_id", flat=True)))
+
+    def test_only_the_evidence(self):
+        result = self.clear(all_studies=True, evidence_only=True)
+        self.assertEqual((0, 3, 2, 1), (result["values"], result["evidence"], result["studies"], result["undone"]))
+        self.assertEqual(
+            "Deleted 3 evidence texts of 2 studies (the values stay); 1 study went back to not done.",
+            result["message"],
+        )
+        self.assertEqual(3, DataExtraction.objects.count())
+        self.assertFalse(DataExtraction.objects.exclude(evidence="").exists())
+        self.assertEqual(
+            ["Country", "Methods"], [field.description for field in extraction.missing_evidence(self.article)]
+        )
+
+    def test_nothing_to_delete_and_wrong_ids(self):
+        with self.assertRaisesMessage(ValidationError, "Say whose data is deleted"):
+            self.clear()  # every study only when said
+        with self.assertRaisesMessage(ValidationError, "Say whose data is deleted"):
+            self.clear(article_ids=[self.article.pk], all_studies=True)
+        with self.assertRaisesMessage(ValidationError, "article_ids is empty"):
+            self.clear(article_ids=[])
+        self.assertEqual(3, DataExtraction.objects.count())
+        self.clear(all_studies=True)
+        events = self.review.events.count()
+        result = self.clear(all_studies=True)
+        self.assertEqual(("There was no extracted data to delete.", 0), (result["message"], result["studies"]))
+        self.assertEqual(events, self.review.events.count())
+        with self.assertRaisesMessage(ValidationError, "field_ids is empty"):
+            self.clear(all_studies=True, field_ids=[])
+        with self.assertRaises(NotFound):
+            self.clear(article_ids=[ArticleFactory().pk])
+        with self.assertRaises(NotFound):
+            self.clear(all_studies=True, field_ids=[DataExtractionFieldFactory().pk])
 
 
 class TestExtractionList(TestCase):

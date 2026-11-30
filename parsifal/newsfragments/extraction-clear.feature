@@ -1,0 +1,1 @@
+Data Extraction: Delete Data deletes the extracted values with their evidence, or only the evidence, of every study or one, of the fields chosen, keeping the form and the ids of its fields; the studies concerned go back to To-do. API extraction_clear, CLI extraction clear (--article-ids or --all-studies), MCP parsifal_extraction_clear.

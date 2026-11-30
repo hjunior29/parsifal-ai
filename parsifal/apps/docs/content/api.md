@@ -30,7 +30,7 @@ document at `/api/v1/openapi.json`.
 | Quality assessment | `/quality/questions`, `/quality/answers` (+ `/suggested`), `/quality/max-score`, `/quality/cutoff`, `/quality/summary`, `/quality/studies` (searched, filtered, paged), `/articles/{id}/quality` (no `answer_id`: clear the answer) |
 | Manuscripts | `/reviews/{id}/manuscripts` (+ `/{manuscript_id}`, `/{manuscript_id}/versions` multipart upload, `/versions/{version_id}/file`) |
 | Threats to validity | `/threats/types` (types suggested and examples), `/reviews/{id}/threats` (+ `/{threat_id}`, `/draft`: rapid reviews, from the concessions) |
-| Data extraction | `/extraction/fields`, `/extraction/studies` (searched, paged), `/articles/{id}/extraction` (each value with its `evidence`; + `/evidence`, `/done`) |
+| Data extraction | `/extraction/fields`, `/extraction/studies` (searched, paged), `/articles/{id}/extraction` (each value with its `evidence`; + `/evidence`, `/done`), `/extraction/clear` (delete values and evidence, keeping the fields) |
 | Articles | `/articles` (list, create), `/articles/{id}`, `/articles/status`, `/articles/import`, `/articles/import/file` (both take `searched_at`, the source's date of search), `/articles/duplicates` (+ `/resolve`), `/articles/{id}/pdf` (POST multipart `file`, GET, DELETE: the study's PDF; each article carries `pdf` or `null`), `/articles/{id}/star` (PUT, DELETE: the study's star in the review, shared by every member; `?starred=true` on the list) |
 | Optional steps | `/test-set`, `/checklist` |
 | Multiple reviewers | `/decisions`, `/articles/{id}/decisions`, `/decisions/agreement`, `/decisions/disagreements`, `/decisions/consolidate` |

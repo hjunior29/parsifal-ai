@@ -5,6 +5,8 @@ from parsifal.api.deps import get_review
 from parsifal.api.v1.schemas.common import OrderIn
 from parsifal.api.v1.schemas.extraction import (
     ArticleExtractionOut,
+    ClearIn,
+    ClearOut,
     DoneIn,
     EvidenceIn,
     ExtractedValueOut,
@@ -85,6 +87,17 @@ def extraction_studies(request, review_id: int, q: str | None = None, done: bool
     title; ``done``: only the studies marked as done (true) or the others (false).
     """
     return extraction.extraction_list(get_review(request, review_id), query=q, done=done)
+
+
+@router.post("/reviews/{int:review_id}/extraction/clear", response=ClearOut, operation_id="extraction_clear")
+def extraction_clear(request, review_id: int, payload: ClearIn):
+    """
+    Delete extracted data, keeping the form and the ids of its fields: the values with their evidence, or only the
+    evidence (``evidence_only``). Of the studies ``article_ids``, or of every one with ``all_studies`` (one of the
+    two); of every field, or only of ``field_ids`` (an empty list is refused). A study that loses a value or an
+    evidence goes back to not done. It cannot be undone.
+    """
+    return extraction.clear_values(review=get_review(request, review_id), actor=request.auth, **payload.dict())
 
 
 def _article_extraction(review, article_id):

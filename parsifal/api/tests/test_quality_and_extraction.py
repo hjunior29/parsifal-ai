@@ -165,6 +165,37 @@ class TestExtractionApi(ApiTestCase):
             )
 
 
+class TestClearExtractionApi(ApiTestCase):
+    def test_delete_the_evidence_then_the_values(self):
+        field = DataExtractionFieldFactory(review=self.review, description="Country")
+        article = ArticleFactory(review=self.review, source=self.source, status="A")
+        path = self.review_path(f"/articles/{article.pk}/extraction")
+        self.api("put", path, {"field_id": field.pk, "value": "Brazil", "evidence": "p. 3"})
+        self.assertTrue(self.api("put", f"{path}/done", {"done": True}).json()["finished_data_extraction"])
+        clear = self.review_path("/extraction/clear")
+
+        self.assertEqual(422, self.api("post", clear, {"evidence_only": True}).status_code)  # whose: never assumed
+        body = self.api("post", clear, {"all_studies": True, "evidence_only": True}).json()
+        self.assertEqual((0, 1, 1, 1), (body["values"], body["evidence"], body["studies"], body["undone"]))
+        values = self.api("get", path).json()
+        self.assertEqual(
+            (False, "Brazil", "", True),
+            (
+                values["finished_data_extraction"],
+                *(values["values"][0][k] for k in ("value", "evidence", "needs_evidence")),
+            ),
+        )
+
+        body = self.api("post", clear, {"article_ids": [article.pk], "field_ids": [field.pk]}).json()
+        self.assertEqual("Deleted 1 extracted value of 1 study.", body["message"])
+        self.assertIsNone(self.api("get", path).json()["values"][0]["value"])
+        self.assertEqual([field.pk], [f["id"] for f in self.api("get", self.review_path("/extraction/fields")).json()])
+
+        self.assertEqual(422, self.api("post", clear, {"article_ids": []}).status_code)
+        other_field = DataExtractionFieldFactory().pk
+        self.assertEqual(404, self.api("post", clear, {"all_studies": True, "field_ids": [other_field]}).status_code)
+
+
 class TestStudyListsApi(ApiTestCase):
     """The lists of Quality Assessment and Data Extraction, searched, filtered and paged as the pages do."""
 

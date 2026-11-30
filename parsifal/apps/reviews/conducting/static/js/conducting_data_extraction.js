@@ -148,4 +148,17 @@ $(function () {
     markAs(this, false);
   });
 
+  /* Delete data: of every study (the button by Export Data) or of one (its panel's button); it opens as it first
+     was, the values and their evidence of every field. */
+  $(document).on("click", ".js-clear-extraction", function () {
+    var $modal = $("#clear-extraction");
+    var articleId = $(this).data("article-id") || "";
+    $("input[name=what][value=values], input[name=field-ids]", $modal).prop("checked", true);
+    $(".js-clear-article", $modal).val(articleId);
+    $(".js-clear-title", $modal).text($(this).data("title") || "");
+    $(".js-clear-scope-all", $modal).toggle(!articleId);
+    $(".js-clear-scope-one", $modal).toggle(!!articleId);
+    $modal.modal("show");
+  });
+
 });

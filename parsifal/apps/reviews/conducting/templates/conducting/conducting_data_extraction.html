@@ -5,7 +5,7 @@
 {% block javascript %}
   <script type="text/javascript" src="{% static 'js/conducting_full_text.js' %}?v=1"></script>
   <script type="text/javascript" src="{% static 'js/conducting_study_lists.js' %}?v=2"></script>
-  <script type="text/javascript" src="{% static 'js/conducting_data_extraction.js' %}?_=5"></script>
+  <script type="text/javascript" src="{% static 'js/conducting_data_extraction.js' %}?_=6"></script>
 {% endblock javascript %}
 
 {% block tab_content %}
@@ -15,6 +15,12 @@
     <form method="post" action="{% url 'reviews:conducting:export_data_extraction' %}" class="pull-right" style="display: inline-block;">
       {% csrf_token %}
       <input type="hidden" name="review-id" value="{{ review.id }}">
+      {% if finished_all_steps %}
+        <button type="button" class="btn btn-sm btn-default js-clear-extraction" data-article-id="">
+          <span class="glyphicon glyphicon-trash"></span>
+          Delete Data
+        </button>
+      {% endif %}
       <button type="submit" class="btn btn-sm btn-default">
         <span class="glyphicon glyphicon-download-alt"></span>
         Export Data
@@ -45,6 +51,7 @@
       {% include "conducting/partial_conducting_data_extraction_list.html" %}
     </div>
     {% include "conducting/partial_conducting_study_window.html" %}
+    {% include "conducting/partial_conducting_data_extraction_clear.html" %}
   {% else %}
     <p>There are a few steps you have to finish before extract data of the studies:</p>
     <ul>

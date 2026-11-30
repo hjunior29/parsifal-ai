@@ -1,6 +1,7 @@
 """
 Data extraction: form fields with lookup values and the per-article extracted values, each with its evidence (where
-the study supports it). A study's extraction is done only when every value it has comes with its evidence.
+the study supports it). A study's extraction is done only when every value it has comes with its evidence. The
+extracted data can be deleted without touching the form (``clear_values``), so the fields keep their ids.
 """
 
 from django.db import transaction
@@ -268,6 +269,77 @@ def mark_done(*, review, article_id, done=True):
             articles=[article],
         )
     return article
+
+
+def _scope(review, ids, queryset, label, field):
+    """The children ``ids`` names (None: no filter); an empty list is refused, never read as everything."""
+    if ids is None:
+        return None
+    if not ids:
+        raise ValidationError(f"{field} is empty: leave it out to take all of them.", field=field)
+    return get_children(queryset, ids, label=label)
+
+
+@transaction.atomic
+def clear_values(*, review, article_ids=None, all_studies=False, field_ids=None, evidence_only=False, actor=None):
+    """
+    Delete extracted data, keeping the form and its fields: the values with their evidence, or only the evidence
+    (``evidence_only``, the values stay). Of the studies ``article_ids``, or of every study with ``all_studies``
+    (said, never assumed: a list that came out empty deletes nothing); of every field, or only of ``field_ids``. A
+    study that loses a value or an evidence goes back to not done. Returns {"values", "evidence", "studies",
+    "undone", "message"}: the values and evidence texts deleted, the studies they belonged to and how many of those
+    were done.
+    """
+    if bool(all_studies) == (article_ids is not None):
+        raise ValidationError(
+            "Say whose data is deleted: article_ids, or all_studies for every study (not both).", field="article_ids"
+        )
+    articles = _scope(review, article_ids, review.article_set, "Article", "article_ids")
+    fields = _scope(review, field_ids, review.dataextractionfield_set, "Data extraction field", "field_ids")
+    extractions = DataExtraction.objects.filter(field__review=review)
+    if articles is not None:
+        extractions = extractions.filter(article__in=articles)
+    if fields is not None:
+        extractions = extractions.filter(field__in=fields)
+    extractions = list(extractions.prefetch_related("select_values"))
+    with_evidence = [extraction for extraction in extractions if extraction.evidence.strip()]
+    if evidence_only:
+        values, touched = 0, with_evidence
+        DataExtraction.objects.filter(pk__in=[extraction.pk for extraction in touched]).update(evidence="")
+    else:
+        values = sum(1 for extraction in extractions if has_value(extraction))
+        touched = [extraction for extraction in extractions if has_value(extraction) or extraction.evidence.strip()]
+        DataExtraction.objects.filter(pk__in=[extraction.pk for extraction in extractions]).delete()
+    study_ids = {extraction.article_id for extraction in touched}
+    done = review.article_set.filter(pk__in=study_ids, finished_data_extraction=True)
+    undone = done.update(finished_data_extraction=False)
+    result = {"values": values, "evidence": len(with_evidence), "studies": len(study_ids), "undone": undone}
+    result["message"] = _clear_message(result, evidence_only)
+    if study_ids:
+        history.record(
+            review,
+            ReviewEvent.EXTRACTION,
+            history.REMOVED,
+            result["message"],
+            subject="data_extraction",
+            items=[field.description for field in fields or ()],
+            articles=study_ids,
+            actor=actor,
+        )
+    return result
+
+
+def _clear_message(result, evidence_only):
+    if not result["studies"]:
+        return "There was no extracted data to delete." if not evidence_only else "There was no evidence to delete."
+    counts = ((result["values"], "extracted value"), (result["evidence"], "evidence text"))
+    deleted = " and ".join(history.plural(count, word) for count, word in counts if count)
+    text = f"Deleted {deleted} of {history.studies(result['studies'])}"
+    if evidence_only:
+        text += " (the values stay)"
+    if result["undone"]:
+        text += f"; {history.studies(result['undone'])} went back to not done"
+    return text + "."
 
 
 def extraction_list(review, *, query=None, done=None):
