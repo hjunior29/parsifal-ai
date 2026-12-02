@@ -1,0 +1,1 @@
+Snowballing is optional, decided in Planning → Snowballing: on or off, its directions (both, backward or forward) and how many iterations (none: until an iteration includes no new study). Conducting has the Snowballing tab, and the progress bar its step, only when it is on. API and CLI review update --snowballing, --snowballing-directions, --snowballing-iterations.

@@ -119,6 +119,7 @@ review's id is a 404 (400 in the views that catch errors) and nothing changes.
 | `add_criteria/` | POST | `review-id`, `criteria`, `criteria-type` (`I`/`E`) | frag `<option>` |
 | `remove_criteria/` | POST | `review-id`, `criteria-ids` (csv) | empty |
 | `save_inclusion_rule/` | POST | `review-id`, `inclusion-rule` (`all`/`any`) | the rule's label, or 400 with the reason; whether a study must meet all the inclusion criteria or one (Include and Screen with AI follow it) |
+| `save_snowballing/` | POST | `review-id`, `snowballing` (`on`), `snowballing-directions` (`both`/`backward`/`forward`), `snowballing-iterations` (empty: no limit) | empty, or 400 with the reason (a change the review's collections contradict) |
 | `add_quality_assessment_question/` | GET | | frag empty form |
 | `edit_quality_assessment_question/` | GET | `review-id`, `quality-question-id` | frag form |
 | `save_quality_assessment_question/` | POST | `review-id`, `quality-question-id` (`None`/id), `description` | frag |
@@ -140,7 +141,7 @@ review's id is a 404 (400 in the views that catch errors) and nothing changes.
 ## 5. Conducting phase
 
 Pages (guard A, GET): `/<u>/<r>/conducting/` → redirect, `/conducting/search/`,
-`/conducting/import/`, `/conducting/studies/?source=<id>`, `/conducting/snowballing/` (the seeds by iteration with their collections),
+`/conducting/import/`, `/conducting/studies/?source=<id>`, `/conducting/snowballing/` (the seeds by iteration with their collections; only when the protocol has snowballing, otherwise a redirect to Planning → Snowballing),
 `/conducting/quality/?order=title|-title|year|-year&show=all|done|pending|above|below&q=&page=&per-page=`,
 `/conducting/extraction/?tab=todo|done|all&q=&page=&per-page=` (`part=list`: only the studies and the pager),
 `/conducting/analysis/?section=selection|quality|extraction`.

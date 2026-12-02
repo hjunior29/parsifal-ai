@@ -145,6 +145,20 @@ class Review(models.Model):
     # extraction fields with (services.codes): {"question": "QP", …}; what is left out takes the default (RQ, IC…).
     code_prefixes = models.JSONField(_("code prefixes"), default=dict, blank=True)
 
+    # Snowballing (Wohlin 2014): whether the protocol has it — Conducting shows its tab only then —, in which
+    # directions, and for how many iterations (none: until an iteration includes no new study).
+    BOTH_DIRECTIONS = "both"
+    SNOWBALLING_DIRECTIONS = (
+        (BOTH_DIRECTIONS, _("Backward and forward")),
+        ("backward", _("Backward only (the references)")),
+        ("forward", _("Forward only (the citations)")),
+    )
+    snowballing = models.BooleanField(_("snowballing"), default=False)
+    snowballing_directions = models.CharField(
+        _("snowballing directions"), max_length=8, choices=SNOWBALLING_DIRECTIONS, default=BOTH_DIRECTIONS
+    )
+    snowballing_iterations = models.PositiveIntegerField(_("snowballing iterations"), null=True, blank=True)
+
     class Meta:
         verbose_name = _("review")
         verbose_name_plural = _("reviews")

@@ -42,6 +42,7 @@ saved independently via AJAX:
 | 1.4 Keywords and synonyms | K 6.1.1 "derive major terms from the questions… identify synonyms… use Boolean OR/AND" | `import_pico_keywords` (split PICO fields on commas), `add_keyword`/`edit_keyword` with synonym formset | `Keyword` (+ `synonym_of`) |
 | 1.5 Generic search string | K 6.1.1 | `generate_search_string` builds `("k" OR "s") AND (…)` per PICO group; user edits and `save_generic_search_string` | `SearchSession(source=None)` |
 | 1.6 Sources | K 6.1.1 resources, 6.1.4 "rationale for the digital libraries" | `suggested_sources` + `add_suggested_sources` (7 defaults) or `save_source` (custom name/url); `remove_source` | `Review.sources` |
+| 1.6.1 Snowballing | Wohlin 2014 §3 (optional) | `save_snowballing`: on or off, directions, iterations (empty: until an iteration includes no new study) | `Review.snowballing*` |
 | 1.7 Selection criteria | K 6.2.1 inclusion/exclusion criteria | `add_criteria` (`I`/`E`), `remove_criteria` | `SelectionCriteria` |
 
 Page `/<u>/<r>/planning/quality/` (`quality_assessment_checklist.html`):
@@ -121,7 +122,9 @@ full text; K 6.2.3 reliability with two assessors.
 ### 2.3.1 Snowballing — `/<u>/<r>/conducting/snowballing/`
 
 Wohlin 2014 §3; Wohlin et al. 2022 §5 (database search, then snowballing on
-the included studies).
+the included studies). Only when the protocol has it (Planning → Snowballing,
+step 1.6.1): the tab shows then, numbered 4, and the page follows the
+protocol's directions and iterations; otherwise the URL leads to that section.
 
 - By iteration, the seeds: the studies included (accepted with a decision at
   the full text) that the iteration before found — the search's, for the

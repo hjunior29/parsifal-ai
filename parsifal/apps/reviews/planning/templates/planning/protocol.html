@@ -20,6 +20,7 @@
   <script src="{% static 'js/planning_source.js' %}?v=3"></script>
   <script src="{% static 'js/planning_search_string.js' %}?v=1"></script>
   <script src="{% static 'js/planning_criteria.js' %}?v=6"></script>
+  <script src="{% static 'js/planning_snowballing.js' %}?v=1"></script>
   {% if review.is_rapid_review %}<script src="{% static 'js/planning_protocol_fields.js' %}?v=1"></script>{% endif %}
   <script>
     $(function () {
@@ -52,6 +53,7 @@
           <a href="#keywords-section" class="list-group-item">Keywords and Synonyms</a>
           <a href="#search-string-section" class="list-group-item">Search String</a>
           <a href="#sources-section" class="list-group-item">Sources</a>
+          <a href="#snowballing-section" class="list-group-item">Snowballing</a>
           <a href="#selection-section" class="list-group-item">Selection Criteria</a>
           {% if review.is_rapid_review %}<a href="#procedures-section" class="list-group-item">Procedures</a>{% endif %}
         </div>
@@ -584,6 +586,42 @@
               Add Source
             </button>
             <button type="button" class="btn btn-primary" id="btn-suggested-sources" data-toggle="modal" data-target="#modal-suggested-sources">Add a Digital Library</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="snowballing-section">
+        <div class="panel panel-default">
+          <div class="panel-heading">
+            <h3 class="panel-title">Snowballing</h3>
+          </div>
+          <div class="panel-body">
+            <div class="checkbox">
+              <label>
+                <input type="checkbox" class="js-snowballing"{% if review.snowballing %} checked{% endif %}>
+                Search the references and the citations of the included studies (Conducting → Snowballing)
+              </label>
+            </div>
+            <div class="form-inline js-snowballing-settings"{% if not review.snowballing %} style="display: none;"{% endif %}>
+              <div class="form-group">
+                <label for="snowballing-directions" class="control-label">Directions</label>
+                <select id="snowballing-directions" class="form-control input-sm js-snowballing-field">
+                  {% for value, label in review.SNOWBALLING_DIRECTIONS %}
+                    <option value="{{ value }}"{% if review.snowballing_directions == value %} selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="form-group" style="margin-left: 12px;">
+                <label for="snowballing-iterations" class="control-label">Iterations</label>
+                <input type="number" min="1" step="1" id="snowballing-iterations" class="form-control input-sm js-snowballing-field" value="{{ review.snowballing_iterations|default_if_none:'' }}" placeholder="no limit" style="width: 100px;">
+              </div>
+            </div>
+            <span class="help-block small js-snowballing-status"></span>
+            <p class="help-block small">
+              The seeds are the studies included at the full text: the first iteration starts from those the search
+              found, each next one from those the iteration before found. Without a limit, the snowballing goes on until
+              an iteration includes no new study (Wohlin, 2014).
+            </p>
           </div>
         </div>
       </section>

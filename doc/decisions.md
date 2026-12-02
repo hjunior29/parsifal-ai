@@ -981,3 +981,14 @@ and chose a lean version over a full plan.
 **Consequences.** Migration `reviews.0061` (additions only). Review backups
 carry the collections. Studies imported before, and plain imports into a
 snowballing source, keep working without a collection.
+
+**Amended 2026-12-02: snowballing is a choice of the protocol.** Helder asked
+for it to be optional and decided in Planning. Planning → Snowballing turns it
+on or off and sets its directions (both, backward only, forward only) and
+how many iterations (none: until an iteration includes no new study, Wohlin
+2014 Figure 1). Conducting shows the Snowballing tab, and the progress bar its
+step, only when it is on; collections outside the protocol's directions or
+iterations are refused. A change the collections contradict (off, a
+direction or an iteration they have) is refused: they are deleted first. The
+protocol report gives it under the sources. Migration `reviews.0062` turns it
+on for the reviews that already have collections.

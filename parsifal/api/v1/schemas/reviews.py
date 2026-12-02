@@ -35,6 +35,11 @@ class ReviewOut(Schema):
     # The prefixes of the codes the review numbers its research questions, criteria, quality questions and extraction
     # fields with: {"question": "RQ", "inclusion": "IC", "exclusion": "EC", "quality": "QA", "extraction": "EX"}.
     code_prefixes: dict[str, str]
+    # Snowballing in the protocol (Conducting shows its tab only then): directions both, backward or forward;
+    # iterations, null: until an iteration includes no new study.
+    snowballing: bool
+    snowballing_directions: str
+    snowballing_iterations: int | None = None
     create_date: datetime
     last_update: datetime
 
@@ -83,6 +88,9 @@ class ReviewUpdateIn(Schema):
     deadline: OptionalDate = None
     # {"question": "QP", …} or ["question=QP", …]; a kind left out takes the default.
     code_prefixes: dict[str, str] | list[str] | None = None
+    snowballing: bool | None = None  # off only while the review has no snowballing collection
+    snowballing_directions: str | None = None  # both, backward or forward
+    snowballing_iterations: int | None = None  # from 1; 0 or null: until an iteration includes no new study
 
 
 class ReviewNameIn(Schema):

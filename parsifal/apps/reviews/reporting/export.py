@@ -119,6 +119,10 @@ def export_review_to_docx(review, sections):
             if source.url:
                 text = "{0} ({1})".format(source.name, source.url)
             document.add_paragraph(text, style="List Bullet")
+        if review.snowballing:
+            from parsifal.apps.reviews.services import snowballing
+
+            document.add_paragraph(snowballing.protocol_text(review))
 
     # Selection Criteria
     if "selection_criteria" in sections:

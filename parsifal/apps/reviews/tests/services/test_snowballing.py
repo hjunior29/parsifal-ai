@@ -5,7 +5,7 @@ from django.test import TestCase
 from parsifal.apps.core.exceptions import Conflict, NotFound, ValidationError
 from parsifal.apps.core.tests.files import TemporaryFilesMixin
 from parsifal.apps.reviews.models import Article, ReviewEvent, SearchSession, SnowballCollection, StudyDecision
-from parsifal.apps.reviews.services import analytics, review_backups, snowballing
+from parsifal.apps.reviews.services import analytics, progress, review_backups, reviews, snowballing
 from parsifal.apps.reviews.tests.factories import ArticleFactory, ReviewFactory, SourceFactory
 
 REFERENCES = """
@@ -32,7 +32,7 @@ class SnowballingTestCase(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.scopus = SourceFactory(name="Scopus")
-        cls.review = ReviewFactory(sources=[cls.scopus])
+        cls.review = ReviewFactory(sources=[cls.scopus], snowballing=True)
         cls.author = cls.review.author
         cls.seed = included(cls.review, cls.scopus, "The seed")
         ArticleFactory(review=cls.review, source=cls.scopus, title="Rejected", doi="10.1/seen", status="R")
@@ -274,3 +274,86 @@ class TestBackup(TemporaryFilesMixin, SnowballingTestCase):
             ["A new candidate", "An already examined study", "Another candidate"],
             sorted(copy.article_set.filter(snowball_collection=copied).values_list("title", flat=True)),
         )
+
+
+class TestProtocol(SnowballingTestCase):
+    """Planning decides whether the review has snowballing, in which directions and for how many iterations."""
+
+    def update(self, **fields):
+        return reviews.update_review(review=self.review, **fields)
+
+    def test_off_no_collection(self):
+        self.update(snowballing=False)
+        with self.assertRaisesMessage(ValidationError, "Snowballing is not in the protocol"):
+            self.collect(content="")
+        self.assertFalse(snowballing.overview(self.review)["enabled"])
+
+    def test_directions_and_iterations(self):
+        self.update(snowballing_directions="backward", snowballing_iterations="1")
+        with self.assertRaisesMessage(ValidationError, "backward only (the references)"):
+            self.collect(content="", direction="forward")
+        _collection, result = self.collect()
+        found = next(article for article in result.articles if article.title == "A new candidate")
+        Article.objects.filter(pk=found.pk).update(status="A")
+        StudyDecision.objects.create(
+            review=self.review, article=found, user=self.author, stage=StudyDecision.FULL_TEXT, status="A"
+        )
+        with self.assertRaisesMessage(ValidationError, "The protocol stops at iteration 1"):
+            self.collect(content="", seed=found)
+        result = snowballing.overview(self.review)
+        self.assertEqual((["backward"], 1), (result["directions"], result["max_iterations"]))
+        (iteration,) = result["iterations"]  # the second one is beyond the protocol's
+        Article.objects.filter(snowball_collection__isnull=False).exclude(pk=found.pk).update(status="R")
+        result = snowballing.overview(self.review)
+        self.assertTrue(result["iterations"][0]["ended"])  # its last iteration, though it included a study
+
+    def test_the_protocol_agrees_with_the_collections(self):
+        self.collect(content="", direction="forward")
+        self.collect(content="")
+        cases = (
+            ({"snowballing": False}, "before turning it off"),
+            ({"snowballing_directions": "backward"}, "The review has forward collections"),
+            (
+                {"snowballing_iterations": 0, "snowballing_directions": "forward"},
+                "The review has backward collections",
+            ),
+            ({"snowballing_iterations": "two"}, "a whole number from 1"),
+            ({"snowballing_directions": "sideways"}, "snowballing_directions must be one of"),
+        )
+        for fields, message in cases:
+            with self.subTest(**fields):
+                with self.assertRaisesMessage(ValidationError, message):
+                    self.update(**fields)
+                self.review.refresh_from_db()  # nothing was saved
+                self.assertEqual((True, "both"), (self.review.snowballing, self.review.snowballing_directions))
+        self.assertEqual(None, self.update(snowballing_iterations=0).snowballing_iterations)
+        self.assertEqual(3, self.update(snowballing_iterations=3).snowballing_iterations)
+        change = self.review.events.filter(area=ReviewEvent.PLANNING).latest("pk")
+        self.assertIn("snowballing iterations", change.summary.lower())
+
+    def test_protocol_text(self):
+        review = self.review
+        self.assertEqual(
+            "Backward and forward snowballing of the included studies, until an iteration includes no new study.",
+            snowballing.protocol_text(review),
+        )
+        review = self.update(snowballing_directions="forward", snowballing_iterations=1)
+        self.assertEqual(
+            "Forward snowballing (the citations) of the included studies, for 1 iteration.",
+            snowballing.protocol_text(review),
+        )
+        self.assertEqual("", snowballing.protocol_text(self.update(snowballing=False)))
+
+    def test_progress_has_the_step_only_when_it_is_on(self):
+        def step(review):
+            steps = [s for phase in progress.progress(review)["phases"] for s in phase["steps"]]
+            return next((s for s in steps if s["key"] == "snowballing"), None)
+
+        self.collect(content="")
+        found = step(self.review)
+        self.assertEqual(
+            (0.5, "1 of 2 collections made", "snowballing"), (found["done"], found["detail"], found["page"])
+        )
+        self.collect(content="", direction="forward")
+        self.assertEqual(1.0, step(self.review)["done"])  # ended: nothing found
+        self.assertIsNone(step(ReviewFactory()))

@@ -268,12 +268,15 @@ def snowballing(request, username, review_name):
     each with its collections in both directions and the import of a new one, and what the iteration found.
     """
     review = request.review
+    if not review.snowballing:
+        messages.info(request, "Snowballing is not in the protocol: turn it on in its section, Snowballing.")
+        return redirect(r("protocol", args=(review.author.username, review.name)) + "#snowballing-section")
     overview = snowballing_service.overview(review)
     context = {
         "review": review,
         "snowballing": overview,
         "source": review.sources.filter(pk=overview["source_id"]).first() if overview["source_id"] else None,
-        "directions": SnowballCollection.DIRECTIONS,
+        "directions": [(key, label) for key, label in SnowballCollection.DIRECTIONS if key in overview["directions"]],
         "tools": SNOWBALLING_TOOLS,
         "today": timezone.localdate(),
     }

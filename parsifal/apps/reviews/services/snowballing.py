@@ -2,23 +2,73 @@
 Conducting phase, snowballing (Wohlin 2014 §3; Wohlin et al. 2022 §5): the references (backward) and the citations
 (forward) of each included study, the seed, collected from a BibTeX file exported from a database. Each collection
 keeps its seed, direction, iteration, tool and date. The entries already in the review are only counted (they were
-examined already); the others become studies of the review's snowballing source, screened like any other.
+examined already); the others become studies of the review's snowballing source, screened like any other. The
+protocol decides whether the review has it, in which directions and for how many iterations (Planning; the
+``snowballing*`` fields of the review).
 """
 
 import datetime
 from collections import Counter
 
 from django.db import transaction
-from django.db.models import Count, Exists, OuterRef
+from django.db.models import Count, Exists, Max, OuterRef
 from django.utils import timezone
 
 from parsifal.apps.core.exceptions import Conflict, ValidationError
-from parsifal.apps.reviews.models import Article, ReviewEvent, SearchSession, SnowballCollection, StudyDecision
+from parsifal.apps.reviews.models import Article, Review, ReviewEvent, SearchSession, SnowballCollection, StudyDecision
 from parsifal.apps.reviews.services import history, mapping, protocol, search, studies
 from parsifal.apps.reviews.services._common import check_length, get_child, require
 
 DIRECTIONS = dict(SnowballCollection.DIRECTIONS)
 SOURCE_NAME = "Snowballing"  # the source created for the studies when the review has none searched by snowballing
+
+
+def directions(review):
+    """The directions the protocol collects, in the order the page shows them."""
+    if review.snowballing_directions == Review.BOTH_DIRECTIONS:
+        return [SnowballCollection.BACKWARD, SnowballCollection.FORWARD]
+    return [review.snowballing_directions]
+
+
+def check_protocol(review):
+    """
+    The protocol's snowballing (``review`` with its new values, not saved yet) agrees with the collections the review
+    has: it stays on while there is any, keeps their directions and reaches their iterations.
+    """
+    collections = review.snowball_collections.all()
+    if not collections.exists():
+        return
+    if not review.snowballing:
+        raise ValidationError(
+            "The review has snowballing collections: delete them on the Snowballing tab before turning it off.",
+            field="snowballing",
+        )
+    outside = collections.exclude(direction__in=directions(review)).first()
+    if outside:
+        raise ValidationError(
+            f"The review has {outside.direction} collections: delete them on the Snowballing tab first.",
+            field="snowballing_directions",
+        )
+    last = collections.aggregate(last=Max("iteration"))["last"]
+    if review.snowballing_iterations and last > review.snowballing_iterations:
+        raise ValidationError(
+            f"The review has collections of iteration {last}: the protocol cannot stop before it.",
+            field="snowballing_iterations",
+        )
+
+
+def protocol_text(review):
+    """The protocol's snowballing in one sentence (the report, the protocol as Markdown); "" when it has none."""
+    if not review.snowballing:
+        return ""
+    what = {
+        Review.BOTH_DIRECTIONS: "Backward and forward snowballing",
+        SnowballCollection.BACKWARD: "Backward snowballing (the references)",
+        SnowballCollection.FORWARD: "Forward snowballing (the citations)",
+    }[review.snowballing_directions]
+    limit = review.snowballing_iterations
+    until = f"for {history.plural(limit, 'iteration')}" if limit else "until an iteration includes no new study"
+    return f"{what} of the included studies, {until}."
 
 
 def included(review):
@@ -137,8 +187,21 @@ def import_collection(
     status) is only counted; each of the others becomes a study of the snowballing source (``target_source``),
     unclassified. No content: the tool listed none. Returns ``(collection, ImportResult)``.
     """
+    if not review.snowballing:
+        raise ValidationError("Snowballing is not in the protocol: turn it on in Planning.", field="snowballing")
     seed = get_seed(review, seed_id)
     direction = clean_direction(direction)
+    if direction not in directions(review):
+        raise ValidationError(
+            f"The protocol's snowballing is {review.get_snowballing_directions_display().lower()}.", field="direction"
+        )
+    iteration = iteration_of(seed) + 1
+    limit = review.snowballing_iterations
+    if limit and iteration > limit:
+        raise ValidationError(
+            f"The protocol stops at iteration {limit}: a collection of “{seed.title}” would be iteration {iteration}.",
+            field="seed_id",
+        )
     tool = check_length(require(tool, field="tool").strip(), 100, field="tool")
     collected_at = _date(collected_at)
     parsed = studies.ParseResult(entries=[]) if _empty(content) else studies.parse_bibtex_detailed(content)
@@ -148,7 +211,7 @@ def import_collection(
         review=review,
         seed=seed,
         direction=direction,
-        iteration=iteration_of(seed) + 1,
+        iteration=iteration,
         tool=tool,
         collected_at=collected_at,
         entries=len(parsed.entries),
@@ -255,9 +318,11 @@ def overview(review):
     The snowballing by iteration (Wohlin 2014 §3.2 and Figure 1): iteration n starts from the studies included that
     were found in iteration n − 1 (by the search, for the first), each seed with its collections. A seed no longer
     included still shows when it has collections. Each iteration also says what it found: its studies, how many were
-    included, rejected or are still to be decided. One that collected both directions of every seed and included
-    none, with nothing left to decide, ends the snowballing (``ended``).
+    included, rejected or are still to be decided. One that collected every seed in the protocol's directions, with
+    nothing left to decide, ends the snowballing (``ended``) when it included none or is the protocol's last one;
+    the iterations after the last show only when they have collections.
     """
+    allowed, limit = directions(review), review.snowballing_iterations
     collections = list(list_collections(review))
     by_seed = {}
     for collection in collections:
@@ -272,6 +337,8 @@ def overview(review):
     by_iteration = {}
     for article in seeds.values():
         iteration = by_seed[article.pk][0].iteration if article.pk in by_seed else iteration_of(article) + 1
+        if limit and iteration > limit and article.pk not in by_seed:
+            continue
         by_iteration.setdefault(iteration, []).append(
             {
                 "article": article,
@@ -297,19 +364,23 @@ def overview(review):
         )
         counts = {key: found[iteration, key] for key in ("studies", "included", "rejected", "pending")}
         collected = sum(len(row["collections"]) for row in rows)
-        both = all({c.direction for c in row["collections"]} >= set(DIRECTIONS) for row in rows if row["included"])
+        every = all({c.direction for c in row["collections"]} >= set(allowed) for row in rows if row["included"])
+        last = bool(limit) and iteration >= limit
         iterations.append(
             {
                 "iteration": iteration,
                 "seeds": rows,
                 "collections": collected,
                 **counts,
-                # Every seed collected both ways, everything found decided, nothing included: no next iteration.
-                "ended": bool(collected) and both and not counts["pending"] and not counts["included"],
+                # Every seed collected, everything found decided, and nothing included or no next iteration.
+                "ended": bool(collected) and every and not counts["pending"] and (not counts["included"] or last),
             }
         )
     snowballing = list(sources(review)[:2])
     return {
+        "enabled": review.snowballing,
+        "directions": allowed,
+        "max_iterations": limit,
         "source_id": snowballing[0].pk if len(snowballing) == 1 else None,
         "iterations": iterations,
     }

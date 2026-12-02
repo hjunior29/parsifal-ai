@@ -5,7 +5,8 @@ The three phases weigh as the work they take: Planning 20%, Conducting 70%, Repo
 share its weight equally. A step of the protocol is done once it has something (at least one field of the PICOC,
 one research question...): no review needs every field. A step over the studies counts in proportion (the studies
 screened, assessed, extracted). Quality assessment is a step of systematic literature reviews; a mapping study or a
-rapid review counts it only when it has a checklist; a rapid review has a step of its own, its practical problem. The
+rapid review counts it only when it has a checklist; a rapid review has a step of its own, its practical problem;
+snowballing is a step when the protocol has it. The
 review is complete once every study left has its data extracted and a manuscript has a version.
 """
 
@@ -143,6 +144,8 @@ def _conducting(review):
             "study_selection",
         ),
     ]
+    if review.snowballing:
+        steps.append(_snowballing(review))
     if _quality_counts(review):
         questions = review.qualityquestion_set.count()
         rows = quality.assessment_list(review).values_list("answered", flat=True) if questions else []
@@ -170,6 +173,32 @@ def _conducting(review):
         )
     )
     return steps
+
+
+def _snowballing(review):
+    """
+    The protocol's snowballing: the collections made of those it asks for (every seed shown, in each of its
+    directions); done once an iteration ends it.
+    """
+    from parsifal.apps.reviews.services import snowballing  # it imports the services this module is imported by
+
+    overview = snowballing.overview(review)
+    wanted = made = 0
+    for iteration in overview["iterations"]:
+        for row in iteration["seeds"]:
+            if row["included"]:
+                done = {collection.direction for collection in row["collections"]}
+                wanted += len(overview["directions"])
+                made += len(done & set(overview["directions"]))
+    ended = any(iteration["ended"] for iteration in overview["iterations"])
+    return Step(
+        "snowballing",
+        CONDUCTING,
+        "Snowballing",
+        1.0 if ended else _share(made, wanted),
+        "ended" if ended else f"{made} of {_count(wanted, 'collection')} made",
+        "snowballing",
+    )
 
 
 def _reporting(review):

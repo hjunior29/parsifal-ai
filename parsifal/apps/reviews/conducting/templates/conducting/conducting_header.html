@@ -8,16 +8,19 @@
   <li role="presentation"{% if active_tab == 'studies' %} class="active"{% endif %}>
     <a href="{% url 'study_selection' review.author.username review.name %}">3. Study Selection</a>
   </li>
-  <li role="presentation"{% if active_tab == 'snowballing' %} class="active"{% endif %}>
-    <a href="{% url 'snowballing' review.author.username review.name %}">4. Snowballing</a>
-  </li>
+  {# Snowballing only when the protocol has it (Planning → Snowballing); the tabs after it are numbered on. #}
+  {% if review.snowballing %}
+    <li role="presentation"{% if active_tab == 'snowballing' %} class="active"{% endif %}>
+      <a href="{% url 'snowballing' review.author.username review.name %}">4. Snowballing</a>
+    </li>
+  {% endif %}
   <li role="presentation"{% if active_tab == 'quality' %} class="active"{% endif %}>
-    <a href="{% url 'quality_assessment' review.author.username review.name %}">5. Quality Assessment</a>
+    <a href="{% url 'quality_assessment' review.author.username review.name %}">{% if review.snowballing %}5{% else %}4{% endif %}. Quality Assessment</a>
   </li>
   <li role="presentation"{% if active_tab == 'extraction' %} class="active"{% endif %}>
-    <a href="{% url 'data_extraction' review.author.username review.name %}">6. Data Extraction</a>
+    <a href="{% url 'data_extraction' review.author.username review.name %}">{% if review.snowballing %}6{% else %}5{% endif %}. Data Extraction</a>
   </li>
   <li role="presentation"{% if active_tab == 'analysis' %} class="active"{% endif %}>
-    <a href="{% url 'data_analysis' review.author.username review.name %}">7. Data Analysis</a>
+    <a href="{% url 'data_analysis' review.author.username review.name %}">{% if review.snowballing %}7{% else %}6{% endif %}. Data Analysis</a>
   </li>
 </ul>

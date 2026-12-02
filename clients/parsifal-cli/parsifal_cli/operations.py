@@ -149,6 +149,10 @@ REVIEW_FIELDS = (
         help="The prefixes of the review's codes, kind=PREFIX (repeat): question (RQ), inclusion (IC), exclusion "
         "(EC), quality (QA), extraction (EX); e.g. --code-prefixes question=QP --code-prefixes inclusion=CI.",
     ),
+    # Snowballing in the protocol (Wohlin 2014)
+    B("snowballing", BOOL, help="The protocol has snowballing (Conducting shows its tab); --no-snowballing: not."),
+    B("snowballing_directions", help="both (default), backward or forward."),
+    B("snowballing_iterations", INT, help="How many iterations; 0: until an iteration includes no new study."),
 )
 
 FOLDER = Param("folder_id", INT, PATH, required=True, help="Folder id.", cli="folder")

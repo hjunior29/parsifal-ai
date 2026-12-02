@@ -21,6 +21,7 @@ urlpatterns = [
     path("save_criteria/", views.save_criteria, name="save_criteria"),
     path("save_criteria_order/", views.save_criteria_order, name="save_criteria_order"),
     path("save_inclusion_rule/", views.save_inclusion_rule, name="save_inclusion_rule"),
+    path("save_snowballing/", views.save_snowballing, name="save_snowballing"),
     path("import_pico_keywords/", views.import_pico_keywords, name="import_pico_keywords"),
     path("add_keyword/", views.add_keyword, name="add_keyword"),
     path("edit_keyword/", views.edit_keyword, name="edit_keyword"),

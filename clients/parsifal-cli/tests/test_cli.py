@@ -352,3 +352,18 @@ def test_snowball_import_and_seeds(runner, fake_api, tmp_path):
     result = invoke(runner, ["snowball", "seeds", "--review", "7"])
     assert result.exit_code == 0, result.output
     assert json.loads(result.output)["source_id"] == 3
+
+
+def test_snowballing_in_the_protocol(runner, fake_api):
+    fake_api.route("PATCH", "/api/v1/reviews/7", 200, {"id": 7, "snowballing": True})
+    result = invoke(
+        runner,
+        ["review", "update", "--review", "7", "--snowballing", "--snowballing-directions", "backward"]
+        + ["--snowballing-iterations", "0"],
+    )
+    assert result.exit_code == 0, result.output
+    assert fake_api.last_json() == {
+        "snowballing": True,
+        "snowballing_directions": "backward",
+        "snowballing_iterations": 0,
+    }

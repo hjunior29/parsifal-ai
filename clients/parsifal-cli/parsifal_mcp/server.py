@@ -214,6 +214,12 @@ def protocol_markdown(context, review_id):
     ] or ["_none_"]
     lines += ["", "## Search string", "", "```", search_string or "", "```", ""]
     lines += ["## Sources", ""] + ([f"- {s['name']} ({s['url']}) [id {s['id']}]" for s in sources] or ["_none_"])
+    if review.get("snowballing"):
+        iterations = review.get("snowballing_iterations")
+        until = f"{iterations} iteration(s)" if iterations else "until an iteration includes no new study"
+        directions = {"both": "backward and forward", "backward": "backward only", "forward": "forward only"}
+        how = directions.get(review.get("snowballing_directions"), review.get("snowballing_directions"))
+        lines += ["", f"Snowballing: {how}, {until}."]
     lines += ["", "## Selection criteria", ""]
     lines += [f"- [{c['criteria_type']}] {c['description']} (id {c['id']})" for c in criteria] or ["_none_"]
     lines += ["", "## Quality assessment", ""]

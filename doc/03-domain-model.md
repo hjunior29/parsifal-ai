@@ -56,6 +56,7 @@ See [10-methodology.md](10-methodology.md) §4 for their shape.
 | `status` | `U` Unpublished / `P` Published | Stored, **never used** by any view. |
 | `quality_assessment_cutoff_score` | float, default 0.0 | See final selection rule. |
 | `population`, `intervention`, `comparison`, `outcome`, `context` | CharField(200) each | PICOC. Comma-separated terms can be imported as keywords. |
+| `snowballing`, `snowballing_directions` (`both`/`backward`/`forward`), `snowballing_iterations` (null: until an iteration includes no new study) | bool, CharField(8), PositiveInteger | Snowballing in the protocol (Planning); Conducting has its tab only when on. `services.snowballing.check_protocol` refuses a change its collections contradict. |
 | `create_date`, `last_update` | auto timestamps | |
 
 Key methods (business rules live here, not in a service layer):

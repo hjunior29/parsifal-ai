@@ -24,6 +24,9 @@ parsifal me
 6. `source defaults` → `source add --review R --source-id N` (default libraries) or
    `source add --review R --name "arXiv" --url arxiv.org` (custom)
 7. `criteria create --review R --description ... --criteria-type I` (inclusion) / `E` (exclusion)
+   Optional — snowballing, when the protocol has it: `review update --review R --snowballing
+   --snowballing-directions both|backward|forward --snowballing-iterations 1` (0: until an iteration includes no
+   new study). Without it there is no snowballing step (and no Snowballing tab for the human).
 8. Quality checklist: `quality question create --review R --description ...`,
    `quality answer suggested --review R` (Yes/Partially/No), `quality set-cutoff --review R --cutoff 1.5`
 9. Extraction form: `extraction field create --review R --description "Method" --field-type O --lookup-values "Case study" --lookup-values Survey`
@@ -73,7 +76,8 @@ parsifal me
    Full texts: a study's `pdf` field says whether it has one; read it with
    `article pdf download --review R --article A -o paper.pdf`. Attach one (any status, one per study, replaces the
    previous) with `article pdf upload --review R --article A --file paper.pdf`.
-5. Snowballing (when the protocol has it; Wohlin 2014): `snowball seeds --review R` lists, by iteration, the seeds
+5. Snowballing (only when the protocol has it, `snowballing` in `review get`; Wohlin 2014): `snowball seeds --review R`
+   lists, by iteration and within the protocol's directions and iterations, the seeds
    — the studies included, accepted with a decision at the full text (the search's, for the first iteration) — with
    the collections made from each. For each seed and direction the human exports from a database the BibTeX of its
    references (backward: Scopus, Web of Science) or of the studies citing it (forward: Google Scholar, Scopus, Web of

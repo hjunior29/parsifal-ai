@@ -1,7 +1,7 @@
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from parsifal.api.tests.base import ApiTestCase
-from parsifal.apps.reviews.models import StudyDecision
+from parsifal.apps.reviews.models import Review, StudyDecision
 from parsifal.apps.reviews.tests.factories import ArticleFactory
 
 BIBTEX = "@article{a, title={Cited one}, doi={10.1/a}}\n@article{b, title={The seed}}\n"
@@ -10,6 +10,7 @@ BIBTEX = "@article{a, title={Cited one}, doi={10.1/a}}\n@article{b, title={The s
 class TestSnowballingApi(ApiTestCase):
     def setUp(self):
         super().setUp()
+        Review.objects.filter(pk=self.review.pk).update(snowballing=True)
         self.seed = ArticleFactory(review=self.review, source=self.source, title="The seed", status="A")
         StudyDecision.objects.create(
             review=self.review, article=self.seed, user=self.author, stage=StudyDecision.FULL_TEXT, status="A"
@@ -78,3 +79,23 @@ class TestSnowballingApi(ApiTestCase):
             404,
             self.api("get", self.review_path("/snowballing/seeds"), client=self.client_for(self.outsider)).status_code,
         )
+
+    def test_the_protocol_decides(self):
+        body = self.api(
+            "patch",
+            self.review_path(),
+            {"snowballing_directions": "backward", "snowballing_iterations": 1},
+        ).json()
+        self.assertEqual(
+            (True, "backward", 1),
+            (body["snowballing"], body["snowballing_directions"], body["snowballing_iterations"]),
+        )
+        seeds = self.api("get", self.review_path("/snowballing/seeds")).json()
+        self.assertEqual((True, ["backward"], 1), (seeds["enabled"], seeds["directions"], seeds["max_iterations"]))
+        payload = {"seed_id": self.seed.pk, "direction": "forward", "tool": "Scopus"}
+        self.assertEqual(422, self.api("post", self.collections, payload).status_code)
+        self.assertIsNone(
+            self.api("patch", self.review_path(), {"snowballing_iterations": 0}).json()["snowballing_iterations"]
+        )
+        self.assertFalse(self.api("patch", self.review_path(), {"snowballing": False}).json()["snowballing"])
+        self.assertEqual(422, self.api("post", self.collections, {**payload, "direction": "backward"}).status_code)

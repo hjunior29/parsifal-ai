@@ -35,8 +35,13 @@ UPDATABLE_FIELDS = {
     "started_on": None,
     "deadline": None,
     "code_prefixes": None,
+    # Snowballing (Wohlin 2014): on or off, its directions and how many iterations (services.snowballing)
+    "snowballing": None,
+    "snowballing_directions": None,
+    "snowballing_iterations": None,
 }
 DATE_FIELDS = ("started_on", "deadline")
+SNOWBALLING_FIELDS = ("snowballing", "snowballing_directions", "snowballing_iterations")
 
 # Where each field of the review is changed, for the History; the others are the protocol's (Planning).
 REVIEW_FIELD_AREAS = {
@@ -150,6 +155,15 @@ def update_review(*, review, **fields):
                     "inclusion_rule must be 'all' (a study meets every inclusion criterion) or 'any' (at least one).",
                     field=name,
                 )
+        elif name == "snowballing":
+            value = value.strip().lower() in ("1", "true", "on", "yes") if isinstance(value, str) else bool(value)
+        elif name == "snowballing_directions":
+            if value not in dict(Review.SNOWBALLING_DIRECTIONS):
+                raise ValidationError(
+                    f"snowballing_directions must be one of {_keys(Review.SNOWBALLING_DIRECTIONS)}.", field=name
+                )
+        elif name == "snowballing_iterations":
+            value = _iterations(value)
         elif name == "quality_assessment_cutoff_score":
             if isinstance(value, str):
                 value = value.replace(",", ".")
@@ -164,9 +178,29 @@ def update_review(*, review, **fields):
         setattr(review, name, value)
     if review.started_on and review.deadline and review.deadline < review.started_on:
         raise ValidationError("The deadline cannot come before the start date.", field="deadline")
+    if set(SNOWBALLING_FIELDS) & set(fields):
+        from parsifal.apps.reviews.services import snowballing  # it imports services that import this module
+
+        snowballing.check_protocol(review)
     review.save()
     record_changes(review, tracker)
     return review
+
+
+def _iterations(value):
+    """How many iterations of snowballing the protocol does: a whole number from 1; none (0 or empty): no limit."""
+    if value in (None, "", 0, "0"):
+        return None
+    try:
+        value = int(value)
+    except (TypeError, ValueError):
+        value = -1
+    if value < 1:
+        raise ValidationError(
+            "snowballing_iterations must be a whole number from 1, or empty (0) for no limit.",
+            field="snowballing_iterations",
+        )
+    return value
 
 
 def _keys(choices):

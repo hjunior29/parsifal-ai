@@ -40,6 +40,7 @@ MUTATIONS = (
     "add_suggested_sources",
     "add_criteria",
     "save_inclusion_rule",
+    "save_snowballing",
     "remove_criteria",
     "save_quality_assessment_question",
     "save_quality_assessment_question_order",

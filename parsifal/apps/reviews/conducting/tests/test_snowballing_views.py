@@ -11,7 +11,7 @@ class TestSnowballingViews(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.scopus = SourceFactory(name="Scopus")
-        cls.review = ReviewFactory(sources=[cls.scopus])
+        cls.review = ReviewFactory(sources=[cls.scopus], snowballing=True)
         cls.seed = ArticleFactory(review=cls.review, source=cls.scopus, title="The seed", status="A", year="2024")
         StudyDecision.objects.create(
             review=cls.review, article=cls.seed, user=cls.review.author, stage=StudyDecision.FULL_TEXT, status="A"
@@ -99,3 +99,54 @@ class TestSnowballingViews(TestCase):
         self.client.force_login(ReviewFactory().author)
         self.assertEqual(404, self.client.get(self.page).status_code)
         self.assertEqual(403, self.collect(**{"none-found": "on"}).status_code)
+
+
+class TestSnowballingInThePlanning(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.review = ReviewFactory()
+
+    def setUp(self):
+        self.client.force_login(self.review.author)
+        args = (self.review.author.username, self.review.name)
+        self.protocol = reverse("protocol", args=args)
+        self.studies = reverse("study_selection", args=args)
+        self.page = reverse("snowballing", args=args)
+
+    def save(self, **data):
+        data = {"review-id": self.review.pk, "snowballing-directions": "both", "snowballing-iterations": "", **data}
+        return self.client.post(reverse("reviews:planning:save_snowballing"), data)
+
+    def test_the_tab_shows_only_when_the_protocol_has_it(self):
+        self.assertContains(self.client.get(self.protocol), 'id="snowballing-section"')
+        self.assertNotContains(self.client.get(self.studies), "Snowballing</a>")
+        self.assertContains(self.client.get(self.studies), "4. Quality Assessment")
+        response = self.client.get(self.page)
+        self.assertRedirects(response, f"{self.protocol}#snowballing-section", fetch_redirect_response=False)
+
+        self.assertEqual(200, self.save(snowballing="on", **{"snowballing-iterations": "1"}).status_code)
+        self.review.refresh_from_db()
+        self.assertEqual(
+            (True, "both", 1),
+            (self.review.snowballing, self.review.snowballing_directions, self.review.snowballing_iterations),
+        )
+        studies = self.client.get(self.studies)
+        self.assertContains(studies, "4. Snowballing")
+        self.assertContains(studies, "5. Quality Assessment")
+        page = self.client.get(self.page)
+        self.assertContains(page, "The protocol has backward and forward,")
+        self.assertContains(page, "for 1 iteration")
+
+    def test_a_change_the_collections_do_not_allow_is_refused(self):
+        self.save(snowballing="on", **{"snowballing-directions": "backward"})
+        seed = ArticleFactory(review=self.review, status="A")
+        StudyDecision.objects.create(
+            review=self.review, article=seed, user=self.review.author, stage=StudyDecision.FULL_TEXT, status="A"
+        )
+        self.review.refresh_from_db()
+        snowballing.import_collection(review=self.review, seed_id=seed.pk, direction="backward", tool="Scopus")
+        response = self.save()  # off
+        self.assertEqual(400, response.status_code)
+        self.assertIn(b"before turning it off", response.content)
+        self.review.refresh_from_db()
+        self.assertTrue(self.review.snowballing)

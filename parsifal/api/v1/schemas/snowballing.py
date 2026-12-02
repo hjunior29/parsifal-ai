@@ -67,9 +67,12 @@ class IterationOut(Schema):
     included: int
     rejected: int
     pending: int  # still to be decided
-    ended: bool  # both directions of every seed collected, nothing to decide, none included: the snowballing ends
+    ended: bool  # every seed collected, nothing to decide, and none included or the protocol's last iteration
 
 
 class SnowballingOut(Schema):
+    enabled: bool  # the protocol has snowballing (Planning)
+    directions: list[str]  # the protocol's: backward, forward or both
+    max_iterations: int | None = None  # the protocol's; null: until an iteration includes no new study
     source_id: int | None = None  # the review's snowballing source, when it has one
     iterations: list[IterationOut]

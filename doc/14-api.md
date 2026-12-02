@@ -57,7 +57,7 @@ Paths below are relative to `/api/v1`. `{rid}` = review id.
 |---------------|-------------|
 | `GET /reviews?author=&name=&q=&limit=&offset=` | `reviews_list` |
 | `POST /reviews {title, description?}` | `reviews_create` |
-| `GET /reviews/{rid}` · `PATCH /reviews/{rid}` (title, description, objective, population, intervention, comparison, outcome, context, quality_assessment_cutoff_score) · `DELETE` (owner) | `reviews_get` · `reviews_update` · `reviews_delete` |
+| `GET /reviews/{rid}` · `PATCH /reviews/{rid}` (title, description, objective, population, intervention, comparison, outcome, context, quality_assessment_cutoff_score; `snowballing`, `snowballing_directions` both/backward/forward, `snowballing_iterations` from 1, 0 or null: no limit — refused when the collections would disagree) · `DELETE` (owner) | `reviews_get` · `reviews_update` · `reviews_delete` |
 | `GET /reviews/{rid}/overview` | `reviews_overview` — counts per section and per article status; the first call an agent should make |
 | `GET /reviews/{rid}/progress` | `reviews_progress` — how far the review has come (`services/progress.py`), as its progress bar shows it: `percent` (0–100; 100 only when every step is done), `phases` (`key`, `label`, `weight` — planning 20, conducting 70, reporting 10 —, `percent`, `steps` with `key`, `label`, `done` 0–1, `detail`) and `next` (the first step not done). A protocol step is done with at least one item; studies count in proportion; quality assessment is a step of SLRs, and of other reviews with a checklist |
 | `PUT /reviews/{rid}/name {name}` (owner) | `reviews_rename` |
@@ -142,7 +142,8 @@ carries `pdf` (that object, or `null`); 404 when downloading or deleting a PDF t
 
 ### Snowballing
 
-A seed is an included study (accepted with a decision at the full text). A collection is one BibTeX file of its
+Only when the protocol has it (`snowballing` on the review; Planning → Snowballing), in its directions and up to its
+iterations (422 otherwise). A seed is an included study (accepted with a decision at the full text). A collection is one BibTeX file of its
 references (`backward`) or of the studies citing it (`forward`), exported from a database; entries the review has
 already (any status; same DOI, or same title unless both DOIs differ) are only counted, the others become unclassified
 studies of the snowballing source — created as "Snowballing" when the review has no source searched by snowballing —,
@@ -151,7 +152,7 @@ studies are 0).
 
 | Method & path | operationId |
 |---------------|-------------|
-| `GET /reviews/{rid}/snowballing/seeds` | `snowballing_seeds` → `{source_id, iterations: [{iteration, seeds: [{article_id, title, year, included, collections[]}], collections, studies, included, rejected, pending, ended}]}` — the seeds of iteration n are the studies included in n − 1; a seed no longer included still shows when it has collections; `ended`: both directions of every seed collected, nothing left to decide and none included |
+| `GET /reviews/{rid}/snowballing/seeds` | `snowballing_seeds` → `{enabled, directions, max_iterations, source_id, iterations: [{iteration, seeds: [{article_id, title, year, included, collections[]}], collections, studies, included, rejected, pending, ended}]}` — the seeds of iteration n are the studies included in n − 1; a seed no longer included still shows when it has collections; `ended`: every seed collected in the protocol's directions, nothing left to decide, and none included or the protocol's last iteration |
 | `GET /reviews/{rid}/snowballing/collections?seed_id=&direction=&iteration=` | `snowballing_collections_list` → `[{id, seed_id, seed_title, direction, iteration, tool, collected_at, entries, already_in_review, studies, created_by, created_at}]` |
 | `POST /reviews/{rid}/snowballing/collections {seed_id, direction, tool, bibtex?, collected_at?, source_id?}` · `POST /collections/file` (multipart, `file`) | `snowballing_collections_import` · `snowballing_collections_import_file` → `201 {collection, imported, failed, warnings[], article_ids[]}`; no `bibtex`: the tool listed none; `collected_at` is today when left out; `source_id` when the review has several snowballing sources; 422 when the seed is not included |
 | `DELETE /reviews/{rid}/snowballing/collections/{cid}` | `snowballing_collections_delete` — with the studies it brought in, only while none was screened (409 otherwise) |

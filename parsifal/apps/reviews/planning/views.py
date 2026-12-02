@@ -688,6 +688,26 @@ def save_inclusion_rule(request):
 @author_required
 @login_required
 @require_POST
+def save_snowballing(request):
+    """
+    The protocol's snowballing (Snowballing section): on or off, its directions and how many iterations (empty: no
+    limit). Conducting shows the Snowballing tab only when it is on.
+    """
+    try:
+        reviews.update_review(
+            review=request.review,
+            snowballing=request.POST.get("snowballing") == "on",
+            snowballing_directions=request.POST.get("snowballing-directions"),
+            snowballing_iterations=request.POST.get("snowballing-iterations", ""),
+        )
+    except DomainError as error:
+        return HttpResponseBadRequest(str(error))
+    return HttpResponse()
+
+
+@author_required
+@login_required
+@require_POST
 def remove_criteria(request):
     try:
         criteria = [child(request.review.selectioncriteria_set, pk) for pk in request.POST["criteria-ids"].split(",")]
