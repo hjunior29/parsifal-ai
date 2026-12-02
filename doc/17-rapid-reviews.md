@@ -97,7 +97,7 @@ concessions were made and *why*; it does not enforce a set.
 | 4.1.5 | Protocol changes documented and justified | History marks amendments | As is; justification later (§5) |
 | Table 1 | Time frame: days or weeks | — | Start date and deadline (§3.2) |
 | 4.2 | Every concession, limitation and threat in the protocol | `validity_threats` (API only) | Checklist (§3.4); texts on the web (§3.3) |
-| 4.2.1 | One source + snowballing; limits by date, language, geography, research method | sources, `SearchSession` | Concessions (§3.4) |
+| 4.2.1 | One source + snowballing; limits by date, language, geography, research method | sources, `SearchSession`, snowballing collections | Concessions (§3.4) |
 | 4.2.2 | Restrictive context criteria; one reviewer; second reviewer on a sample; **title-only first round** | criteria; kappa; two stages | Title round (§3.5); sample later (§5) |
 | E 4.4 | Doubtful studies shown to the practitioners | comments, star | Checklist item (§3.4) |
 | 4.2.3 | QA skipped, only rigorous venues, one reviewer, or pairs on a sample | QA optional already | Concessions (§3.4) |

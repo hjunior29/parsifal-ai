@@ -941,3 +941,43 @@ shape.
 **Consequences.** Every feature is again in all four interfaces. *Data
 Analysis* counts the studies per option; a cross of two fields is drawn from
 the extraction export with the reviewer's own tools.
+
+## Snowballing: collections from exported BibTeX files
+
+**Context.** A rapid review needed snowballing (2026-12-01). A source could be
+documented as searched by snowballing and take an import, but not where each
+candidate came from (seed, direction, iteration), and the PRISMA diagram
+counted every rejection there as a report assessed. Helder wants the studies of
+a review to keep coming only from files exported from databases, never typed,
+and chose a lean version over a full plan.
+
+**Decision.**
+- A collection (`SnowballCollection`) is one BibTeX file: the references
+  (backward) or the citations (forward) of one seed, with the tool it was
+  exported from, the date (PRISMA 2020 item 6), the entries read and the
+  entries the review had already. No content: the tool listed none.
+- A seed is an included study, accepted with a decision at the full text
+  (Wohlin 2014 §3.2: only a study finally included goes into the snowballing).
+  The iteration is the seed's plus one; the search's studies are 0. The
+  overview groups the seeds by iteration; one that includes none ends it.
+- An entry the review has already, whatever its status, is only counted: it
+  was examined (Wohlin 2014 §3.2.1). Same DOI, or same title unless both DOIs
+  differ, as `duplicate_report` groups. The others become unclassified studies
+  of the review's snowballing source (created as "Snowballing" when it has
+  none), each pointing to its collection, and are screened as usual: rounds,
+  decisions, AI screening by source.
+- Year, language and publication type are ordinary exclusion criteria at the
+  first round, not a filter of their own.
+- PRISMA: the records identified by citation searching are the entries;
+  `already_in_review` is given apart.
+- A collection goes with its studies only while none was screened.
+- Left for later: fetching references and citations from an API (OpenAlex,
+  Crossref, Semantic Scholar), wild cards and borderline articles (Wohlin et
+  al. 2022 §4.2.1), every seed that found the same study (§5.3: only the first
+  collection keeps it; later ones count it as already in the review), the
+  citation context, the citation matrix and timeline (Wohlin 2014 §4.8), the
+  trail export and an iteration limit.
+
+**Consequences.** Migration `reviews.0061` (additions only). Review backups
+carry the collections. Studies imported before, and plain imports into a
+snowballing source, keep working without a collection.

@@ -125,6 +125,7 @@ The candidate study inside a review (despite the name, any BibTeX entry type).
 | Selection | `status` ∈ {`U` Unclassified (default), `R` Rejected, `A` Accepted, `D` Duplicated}, `selection_criteria` FK (SET_NULL), `comments` (≤2000) |
 | Extraction | `finished_data_extraction` bool |
 | Full text | `pdf` OneToOne → `core.StoredFile` (nullable, SET_NULL): the study's PDF, any status may have one |
+| Snowballing | `snowball_collection` FK → `SnowballCollection` (SET_NULL): the collection that brought the study in |
 | Star | `starred_at`, `starred_by` (SET_NULL): starred in this review — one mark per study, shared by every member, independent of the status. `services.studies.set_starred` keeps who starred it first and never touches `updated_by` |
 | Audit | `created_at`, `updated_at`, `created_by`, `updated_by` |
 
@@ -132,6 +133,15 @@ Methods: `get_score()` (Σ QA answer weights), `get_quality_assesment()`,
 `get_status_html()` (Bootstrap label markup), `external_url` (the study
 window's *External Link*: the http(s) `url`, or else the DOI at
 `https://doi.org/`, cleaned of BibTeX escapes and prefixes).
+
+### `SnowballCollection`
+
+One collection of the snowballing (Wohlin 2014 §3.2): `review` FK, `seed` FK → `Article` (CASCADE; an included
+study), `direction` ∈ {`backward`, `forward`}, `iteration` (the seed's plus one; the search's studies are 0), `tool`
+(≤100: where the BibTeX was exported from), `collected_at` (date), `entries` (in the file: the records identified by
+citation searching), `already_in_review` (entries the review had, only counted), `created_by`, `created_at`. Its
+studies are `Article.snowball_collection`. `services.snowballing` imports and deletes collections and gives the
+overview by iteration; review backups carry them.
 
 ### Full text (`core.StoredFile`)
 

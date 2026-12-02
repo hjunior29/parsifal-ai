@@ -16,6 +16,7 @@ from parsifal.api.v1.routers import (
     reporting,
     review_backups,
     reviews,
+    snowballing,
 )
 
 api = NinjaAPI(
@@ -23,7 +24,7 @@ api = NinjaAPI(
     version="1",
     description=(
         "JSON API covering the whole systematic review and mapping study workflow: protocol, sources, study "
-        "import and selection, quality assessment, data extraction, analytics, threats to validity, "
+        "import and selection, snowballing, quality assessment, data extraction, analytics, threats to validity, "
         "manuscripts and exports. "
         "Authenticate with `Authorization: Bearer <token>` (tokens are created in Settings → API tokens) or with "
         "the browser session."
@@ -43,6 +44,7 @@ api.add_router("", protocol.router)
 api.add_router("", quality.router)
 api.add_router("", extraction.router)
 api.add_router("", articles.router)
+api.add_router("", snowballing.router)
 api.add_router("", analytics.router)
 api.add_router("", mapping.router)
 api.add_router("", decisions.router)

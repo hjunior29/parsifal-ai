@@ -231,10 +231,13 @@ $(function () {
     if (!other) {
       return "";
     }
-    function plural(count, word) {
-      return count + " " + word + (count === 1 ? "" : "s");
+    function plural(count, word, words) {
+      return count + " " + (count === 1 ? word : (words || word + "s"));
     }
     var parts = [];
+    if (other.already_in_review) {  // entries of snowballing collections the review had already
+      parts.push(plural(other.already_in_review, "entry", "entries") + " already in the review");
+    }
     if (other.duplicates) {
       parts.push(plural(other.duplicates, "duplicate") + " removed");
     }

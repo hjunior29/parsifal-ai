@@ -2,7 +2,7 @@
 
 from collections import Counter
 
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Sum
 
 from parsifal.apps.core.exceptions import ValidationError
 from parsifal.apps.reviews.models import (
@@ -338,6 +338,9 @@ def prisma(review):
     - "Other methods" are screened too, but the diagram has no screening boxes there: their duplicates, records
       screened and records excluded (by people and automation tools, by round) are numbers of the column outside
       the diagram (PRISMA 2020 item 16a). A study rejected there before the full text was never sought.
+    - Snowballing collections: the records identified by citation searching are the entries of their files; the
+      entries the review had already (``already_in_review``) were not screened again, and the others are the
+      studies they brought in, screened in "other methods" whatever their source.
 
     A rapid review screens in two rounds before the full text, the titles and then the titles and abstracts: both
     are "the screening", and the records excluded are also split by round (``excluded_by_round``), by the round of
@@ -376,8 +379,8 @@ def prisma(review):
     sources = dict(review.sources.values_list("pk", "name"))
     databases, other = Counter(), Counter()
     database_studies, other_studies, duplicates, other_duplicates = [], [], 0, 0
-    for article_id, source_id, status, criteria_id in review.article_set.values_list(
-        "pk", "source_id", "status", "selection_criteria_id"
+    for article_id, source_id, status, criteria_id, collection_id in review.article_set.values_list(
+        "pk", "source_id", "status", "selection_criteria_id", "snowball_collection_id"
     ):
         by_agent = article_id in rejected_by_agents and article_id not in decided_by_people
         study = {
@@ -387,8 +390,9 @@ def prisma(review):
             "by_agent": by_agent,
             "round": rejected_at.get(article_id, StudyDecision.TITLE_ABSTRACT),
         }
-        if source_id in methods:
-            other[OTHER_METHODS[methods[source_id]]] += 1
+        if collection_id or source_id in methods:
+            if not collection_id:  # a study of a collection is one of its entries, counted below
+                other[OTHER_METHODS[methods[source_id]]] += 1
             if status == Article.DUPLICATED:
                 other_duplicates += 1
             else:
@@ -399,6 +403,9 @@ def prisma(review):
             duplicates += 1
         else:
             database_studies.append(study)
+    collected = review.snowball_collections.aggregate(entries=Sum("entries"), known=Sum("already_in_review"))
+    if collected["entries"] is not None:  # snowballing collections: their entries are the records identified
+        other[OTHER_METHODS[SearchSession.SNOWBALLING]] += collected["entries"]
     not_retrieved = review.prisma_not_retrieved_id
     descriptions = {
         criterion.pk: codes.label(criterion.code, criterion.description) for criterion in codes.criteria(review)
@@ -430,6 +437,7 @@ def prisma(review):
         result["other_methods"] = {
             "methods": [{"method": name, "records": count} for name, count in sorted(other.items())],
             "records": sum(other.values()),
+            "already_in_review": collected["known"] or 0,
             "duplicates": other_duplicates,
             "screened": len(other_studies),
             "excluded": extra["excluded"],

@@ -140,6 +140,25 @@ The study's full text: one PDF per study, any status, up to `PARSIFAL_PDF_MAX_MB
 else is a 422 on `file`. Uploading again replaces it; the status and `updated_by` are untouched. Every article
 carries `pdf` (that object, or `null`); 404 when downloading or deleting a PDF that does not exist.
 
+### Snowballing
+
+A seed is an included study (accepted with a decision at the full text). A collection is one BibTeX file of its
+references (`backward`) or of the studies citing it (`forward`), exported from a database; entries the review has
+already (any status; same DOI, or same title unless both DOIs differ) are only counted, the others become unclassified
+studies of the snowballing source — created as "Snowballing" when the review has no source searched by snowballing —,
+each with its `snowball_collection_id`, screened like any other. The iteration is the seed's plus one (the search's
+studies are 0).
+
+| Method & path | operationId |
+|---------------|-------------|
+| `GET /reviews/{rid}/snowballing/seeds` | `snowballing_seeds` → `{source_id, iterations: [{iteration, seeds: [{article_id, title, year, included, collections[]}], collections, studies, included, rejected, pending}]}` — the seeds of iteration n are the studies included in n − 1; a seed no longer included still shows when it has collections; an iteration that included none ends the snowballing |
+| `GET /reviews/{rid}/snowballing/collections?seed_id=&direction=&iteration=` | `snowballing_collections_list` → `[{id, seed_id, seed_title, direction, iteration, tool, collected_at, entries, already_in_review, studies, created_by, created_at}]` |
+| `POST /reviews/{rid}/snowballing/collections {seed_id, direction, tool, bibtex?, collected_at?, source_id?}` · `POST /collections/file` (multipart, `file`) | `snowballing_collections_import` · `snowballing_collections_import_file` → `201 {collection, imported, failed, warnings[], article_ids[]}`; no `bibtex`: the tool listed none; `collected_at` is today when left out; `source_id` when the review has several snowballing sources; 422 when the seed is not included |
+| `DELETE /reviews/{rid}/snowballing/collections/{cid}` | `snowballing_collections_delete` — with the studies it brought in, only while none was screened (409 otherwise) |
+
+In `analytics_prisma`, the records identified by citation searching are the collections' entries;
+`other_methods.already_in_review` counts the entries not screened again.
+
 ### Search documentation, test set, checklist (optional for any review; phase 7)
 
 | Method & path | operationId |

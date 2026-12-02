@@ -1458,6 +1458,78 @@ OPERATIONS = (
             B("result_count", INT),
         ),
     ),
+    # Snowballing ----------------------------------------------------------------------------------------------------
+    Operation(
+        "snowballing_seeds",
+        "GET",
+        "/reviews/{review_id}/snowballing/seeds",
+        ("snowball",),
+        "seeds",
+        "The snowballing by iteration: the seeds (studies included in the iteration before; the search's for the "
+        "first) with their collections in each direction, and what each iteration found (studies, included, "
+        "rejected, still to decide). An iteration that included none ends it.",
+        (REVIEW,),
+    ),
+    Operation(
+        "snowballing_collections_list",
+        "GET",
+        "/reviews/{review_id}/snowballing/collections",
+        ("snowball",),
+        "collections",
+        "The collections: seed, direction, iteration, tool, date, entries, entries already in the review, studies.",
+        (
+            REVIEW,
+            Q("seed_id", INT, help="Only this seed's."),
+            Q("direction", help="backward or forward."),
+            Q("iteration", INT),
+        ),
+    ),
+    Operation(
+        "snowballing_collections_import",
+        "POST",
+        "/reviews/{review_id}/snowballing/collections",
+        ("snowball",),
+        "import",
+        "Import the BibTeX of a seed's references (backward) or citations (forward), exported from a database (use "
+        "@file.bib or - for stdin). Entries the review has already are only counted; the others become "
+        "unclassified studies of the snowballing source, to screen like the others.",
+        (
+            REVIEW,
+            B("seed_id", INT, True, "An included study: accepted, with a decision at the full text."),
+            B("direction", required=True, help="backward (the seed's references) or forward (the studies citing it)."),
+            B("tool", required=True, help="Where it was exported from: Scopus, Web of Science, Google Scholar…"),
+            B("bibtex", TEXT, help="The exported entries; leave it out when the tool listed none."),
+            B("collected_at", help="Date of the collection, YYYY-MM-DD (today when left out)."),
+            B("source_id", INT, help="The snowballing source to add the studies to, when the review has several."),
+        ),
+    ),
+    Operation(
+        "snowballing_collections_import_file",
+        "POST",
+        "/reviews/{review_id}/snowballing/collections/file",
+        ("snowball",),
+        "import-file",
+        "Upload the .bib file of a seed's references (backward) or citations (forward).",
+        (
+            REVIEW,
+            Param("seed_id", INT, FORM, True, "An included study: accepted, with a decision at the full text."),
+            Param("direction", STR, FORM, True, "backward or forward."),
+            Param("tool", STR, FORM, True, "Where it was exported from."),
+            Param("file", STR, FILE, True, "Path to the .bib file."),
+            Param("collected_at", STR, FORM, False, "Date of the collection, YYYY-MM-DD (today when left out)."),
+            Param("source_id", INT, FORM, False, "The snowballing source, when the review has several."),
+        ),
+    ),
+    Operation(
+        "snowballing_collections_delete",
+        "DELETE",
+        "/reviews/{review_id}/snowballing/collections/{collection_id}",
+        ("snowball",),
+        "delete",
+        "Delete a collection and the studies it brought in, while none of them has been screened.",
+        (REVIEW, child_id("collection_id", "Collection id.")),
+        destructive=True,
+    ),
     # Optional steps: test set, checklist -----------------------------------------------------------------------------
     Operation(
         "test_set_get",

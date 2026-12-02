@@ -53,6 +53,7 @@ from parsifal.apps.reviews.models import (
     ScreeningRun,
     SearchSession,
     SelectionCriteria,
+    SnowballCollection,
     Source,
     StudyDecision,
     ValidityThreat,
@@ -69,7 +70,8 @@ MANIFEST = "manifest.json"
 FILES = "files/"
 MAX_MB = 512  # an uploaded backup
 
-# What a review holds, in the order it is created again (each model only points to models before it, or to itself).
+# What a review holds, in the order it is created again (each model only points to models before it, or to itself;
+# a study's snowballing collection is set once the collections exist).
 CONTENT = (
     ("questions", Question, lambda review: review.research_questions.all()),
     ("criteria", SelectionCriteria, lambda review: review.selectioncriteria_set.all()),
@@ -89,6 +91,7 @@ CONTENT = (
         ).distinct(),
     ),
     ("articles", Article, lambda review: review.article_set.all()),
+    ("snowball_collections", SnowballCollection, lambda review: review.snowball_collections.all()),
     ("test_set", ReviewTestSetArticle, lambda review: review.test_set.all()),
     ("assessments", QualityAssessment, lambda review: QualityAssessment.objects.filter(article__review=review)),
     ("extractions", DataExtraction, lambda review: DataExtraction.objects.filter(article__review=review)),
@@ -469,11 +472,22 @@ class _Import:
         decision["run_id"] = self.map(ScreeningRun).get(decision.get("run_id"))
         return decision
 
+    def snowballing(self):
+        """The collection each study found by snowballing came from: the collections come after the studies."""
+        found, collections = self.map(Article), self.map(SnowballCollection)
+        studies = [
+            Article(pk=found[row["id"]], snowball_collection_id=collections[row["snowball_collection_id"]])
+            for row in self.data.get("articles", [])
+            if row.get("snowball_collection_id") in collections and row["id"] in found
+        ]
+        Article.objects.bulk_update(studies, ["snowball_collection"], batch_size=500)
+
     def content(self):
         self.people()
         self.sources()
         for key, model, _rows in CONTENT:
             self.rows(key, model)
+        self.snowballing()
         not_retrieved = self.data["review"].get("prisma_not_retrieved_id")
         self.review.prisma_not_retrieved_id = self.map(SelectionCriteria).get(not_retrieved)
         self.review.save(update_fields=["prisma_not_retrieved"])

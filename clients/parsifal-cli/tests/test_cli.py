@@ -323,3 +323,32 @@ def test_library_access_set_sends_the_address(runner, fake_api):
     assert json.loads(result.output)["proxy"] == "ez99.periodicos.capes.gov.br"
     request = fake_api.requests[-1]
     assert json.loads(request.content) == {"address": address}
+
+
+def test_snowball_import_and_seeds(runner, fake_api, tmp_path):
+    bib = tmp_path / "references.bib"
+    bib.write_text("@article{k, title={Cited}}")
+    collection = {"id": 5, "seed_id": 9, "direction": "backward", "iteration": 1, "entries": 1}
+    fake_api.route(
+        "POST",
+        "/api/v1/reviews/7/snowballing/collections",
+        201,
+        {"collection": collection, "imported": 1, "failed": 0, "warnings": [], "article_ids": [12]},
+    )
+    result = invoke(
+        runner,
+        ["snowball", "import", "--review", "7", "--seed-id", "9", "--direction", "backward", "--tool", "Scopus"]
+        + ["--collected-at", "2026-11-30", "--bibtex", f"@{bib}"],
+    )
+    assert result.exit_code == 0, result.output
+    assert fake_api.last_json() == {
+        "seed_id": 9,
+        "direction": "backward",
+        "tool": "Scopus",
+        "collected_at": "2026-11-30",
+        "bibtex": "@article{k, title={Cited}}",
+    }
+    fake_api.route("GET", "/api/v1/reviews/7/snowballing/seeds", 200, {"source_id": 3, "iterations": []})
+    result = invoke(runner, ["snowball", "seeds", "--review", "7"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["source_id"] == 3

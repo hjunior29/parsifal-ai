@@ -145,6 +145,7 @@ class PrismaOtherMethodsOut(Schema):
     methods: list[PrismaMethodOut]
     records: int
     # Screened like the databases, but the diagram has no boxes for it in this column (PRISMA 2020 item 16a).
+    already_in_review: int = 0  # entries of snowballing collections the review had already: not screened again
     duplicates: int
     screened: int
     excluded: int  # rejected before the full text: never sought

@@ -412,6 +412,15 @@ class Article(models.Model):
         related_name="found_articles",
         verbose_name=_("found via search"),
     )
+    # Found by snowballing: the collection that brought it in, with its seed, direction and iteration.
+    snowball_collection = models.ForeignKey(
+        "SnowballCollection",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="studies",
+        verbose_name=_("snowballing collection"),
+    )
     # The study's full text, any status may have one. Attaching it leaves updated_by alone: that says who set the
     # status, which AI screening relies on.
     pdf = models.OneToOneField(
@@ -525,6 +534,43 @@ def delete_article_pdf(sender, instance, **kwargs):
     """The full text goes with its study (also when its source or the whole review is deleted)."""
     if instance.pdf_id:
         StoredFile.objects.filter(pk=instance.pdf_id).delete()
+
+
+class SnowballCollection(models.Model):
+    """
+    One collection of the snowballing (Wohlin 2014 §3.2): the references (backward) or the citations (forward) of an
+    included study, the seed, exported as BibTeX from a database. The entries already in the review are only counted;
+    the others became studies of the review's snowballing source (``Article.snowball_collection``). The iteration is
+    the seed's plus one: the studies found by the search are iteration 0.
+    """
+
+    BACKWARD = "backward"
+    FORWARD = "forward"
+    DIRECTIONS = (
+        (BACKWARD, _("Backward")),
+        (FORWARD, _("Forward")),
+    )
+
+    review = models.ForeignKey(Review, on_delete=models.CASCADE, related_name="snowball_collections")
+    seed = models.ForeignKey(
+        Article, on_delete=models.CASCADE, related_name="snowball_collections", verbose_name=_("seed")
+    )
+    direction = models.CharField(_("direction"), max_length=8, choices=DIRECTIONS)
+    iteration = models.PositiveIntegerField(_("iteration"), default=1)
+    tool = models.CharField(_("tool"), max_length=100)  # where it was exported from: Scopus, Google Scholar…
+    collected_at = models.DateField(_("date of the collection"), null=True, blank=True)
+    entries = models.PositiveIntegerField(_("entries in the file"), default=0)
+    already_in_review = models.PositiveIntegerField(_("entries already in the review"), default=0)
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("snowballing collection")
+        verbose_name_plural = _("snowballing collections")
+        ordering = ("iteration", "pk")
+
+    def __str__(self):
+        return f"{self.get_direction_display()} snowballing of {self.seed}"
 
 
 class Keyword(models.Model):

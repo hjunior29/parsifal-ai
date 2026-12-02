@@ -50,6 +50,7 @@ class ArticleOut(Schema):
     status: str
     selection_criteria_id: int | None = None
     found_via_id: int | None = None
+    snowball_collection_id: int | None = None  # found by snowballing: the collection that brought it in
     comments: str | None = None
     finished_data_extraction: bool
     pdf: PdfOut | None = None  # the full text, when one was uploaded

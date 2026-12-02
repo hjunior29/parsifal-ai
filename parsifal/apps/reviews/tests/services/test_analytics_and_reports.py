@@ -305,6 +305,7 @@ class TestPrisma(TestCase):
             {
                 "methods": [{"method": "Citation searching", "records": 4}],
                 "records": 4,
+                "already_in_review": 0,  # no snowballing collection
                 "duplicates": 1,
                 "screened": 3,
                 "excluded": 1,  # rejected before the full text: never sought, assessed or excluded with a reason

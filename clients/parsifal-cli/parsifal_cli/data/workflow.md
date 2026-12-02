@@ -73,14 +73,25 @@ parsifal me
    Full texts: a study's `pdf` field says whether it has one; read it with
    `article pdf download --review R --article A -o paper.pdf`. Attach one (any status, one per study, replaces the
    previous) with `article pdf upload --review R --article A --file paper.pdf`.
-5. Quality assessment (accepted articles): `quality assess --review R --article A --question-id Q --answer-id ANS`;
+5. Snowballing (when the protocol has it; Wohlin 2014): `snowball seeds --review R` lists, by iteration, the seeds
+   — the studies included, accepted with a decision at the full text (the search's, for the first iteration) — with
+   the collections made from each. For each seed and direction the human exports from a database the BibTeX of its
+   references (backward: Scopus, Web of Science) or of the studies citing it (forward: Google Scholar, Scopus, Web of
+   Science), and it is imported with `snowball import --review R --seed-id S --direction backward --tool Scopus
+   --collected-at 2026-12-01 --bibtex @references.bib` (no `--bibtex`: the tool listed none). Never write entries
+   yourself: the studies of a review come only from a database's export. Entries the review has already are only
+   counted; the others become unclassified studies of the snowballing source, screened as in step 4 (rounds, AI
+   screening with its `--source-id`). A study found and included is a seed of the next iteration; an iteration that
+   included none ends the snowballing. A collection imported by mistake goes with `snowball delete --review R --id C`,
+   while none of its studies was screened, only when the human asks.
+6. Quality assessment (accepted articles): `quality assess --review R --article A --question-id Q --answer-id ANS`;
    `quality summary --review R` shows scores against the cutoff. Final selection = accepted AND score > cutoff.
-6. Data extraction (final selection): `extraction set --review R --article A --field-id F --value "..." --evidence "..."`
+7. Data extraction (final selection): `extraction set --review R --article A --field-id F --value "..." --evidence "..."`
    (`--values id --values id` for select-many), then `extraction done --review R --article A` (every value needs
    its evidence). To start the extraction over without touching the form (the field ids stay), `extraction clear
    --review R --all-studies` deletes the values with their evidence (`--evidence-only`: only the evidence); or of
    `--article-ids` only, and of `--field-ids` only. Only when the human asks.
-7. Optional — process checklist (Petersen): `checklist set --review R --key search_database --applied --notes "..."`.
+8. Optional — process checklist (Petersen): `checklist set --review R --key search_database --applied --notes "..."`.
 
 ## 3. Analysis and reporting
 

@@ -69,7 +69,7 @@ tool, with where Parsifal stands:
 | Phase (P) | Activity | Parsifal | Needed |
 |-----------|----------|----------|--------|
 | Need for map (5.1.1) | Motivate need and relevance; define objectives and questions; consult target audience | objective, questions | Fine as is |
-| Study identification (5.1.2) — choosing strategy | Database search; **snowballing** (backward/forward); manual search of venues | database only | Record search *type* per `SearchSession` (`database`, `snowballing`, `manual`) and provenance per article (`Article.found_via`) |
+| Study identification (5.1.2) — choosing strategy | Database search; **snowballing** (backward/forward); manual search of venues | database only | Record search *type* per `SearchSession` (`database`, `snowballing`, `manual`) and provenance per article (`Article.found_via`); snowballing collections per seed and direction (`SnowballCollection`, `Article.snowball_collection`) |
 | — developing the search | PICO(C); consult experts; iterate; keywords from known papers; standards/thesauri | PICOC → keywords; generic string | Optional "known papers" test set |
 | — evaluating the search | **Test set of known papers**; expert evaluation; authors' web pages; test–retest | — | `ReviewTestSetArticle` (DOI/title list) + check "found?" after import |
 | — inclusion/exclusion | Objective criteria; add reviewer and resolve disagreements; **decision rules** (e.g. include if any reviewer includes) | single status | Per-reviewer decisions + consolidation rule (§4) |
