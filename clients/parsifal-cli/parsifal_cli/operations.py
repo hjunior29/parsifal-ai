@@ -1467,7 +1467,7 @@ OPERATIONS = (
         "seeds",
         "The snowballing by iteration: the seeds (studies included in the iteration before; the search's for the "
         "first) with their collections in each direction, and what each iteration found (studies, included, "
-        "rejected, still to decide). An iteration that included none ends it.",
+        "rejected, still to decide); ended: both directions of every seed collected and none included.",
         (REVIEW,),
     ),
     Operation(

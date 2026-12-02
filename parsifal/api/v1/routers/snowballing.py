@@ -21,7 +21,8 @@ def snowballing_seeds(request, review_id: int):
     """
     The snowballing by iteration: the seeds of each (the studies included in the iteration before; the search's for
     the first), each with its collections in both directions, and what the iteration found: studies, included,
-    rejected, still to decide. An iteration that included none ends the snowballing.
+    rejected, still to decide. ``ended``: both directions of every seed collected, nothing left to decide and none
+    included — the snowballing ends there.
     """
     review = get_review(request, review_id)
     result = snowballing.overview(review)

@@ -140,7 +140,7 @@ review's id is a 404 (400 in the views that catch errors) and nothing changes.
 ## 5. Conducting phase
 
 Pages (guard A, GET): `/<u>/<r>/conducting/` → redirect, `/conducting/search/`,
-`/conducting/import/`, `/conducting/studies/?source=<id>`,
+`/conducting/import/`, `/conducting/studies/?source=<id>`, `/conducting/snowballing/` (the seeds by iteration with their collections),
 `/conducting/quality/?order=title|-title|year|-year&show=all|done|pending|above|below&q=&page=&per-page=`,
 `/conducting/extraction/?tab=todo|done|all&q=&page=&per-page=` (`part=list`: only the studies and the pager),
 `/conducting/analysis/?section=selection|quality|extraction`.
@@ -160,6 +160,8 @@ Action endpoints under `/reviews/conducting/`, guard **A** unless noted:
 | `import/bibtex_file/` | POST multipart | `review-id`, `source-id`, `bibtex` (.bib/.bibtex) | Creates `Article`s; redirect with counts |
 | `import/bibtex_raw_content/` | POST | `review-id`, `source-id`, `bibtex_file` (text) | same |
 | `import/clear/` | POST | `review-id`, `source-id` | redirect to import page; deletes every study of the source |
+| `snowballing/import/` | POST multipart | `review-id`, `seed-id`, `direction` (`backward`/`forward`), `tool`, `collected-at`, `bibtex` (.bib) or `none-found=on` | `services.snowballing.import_collection`; a message, back to the seed on *Snowballing* |
+| `snowballing/delete/` | POST | `review-id`, `collection-id`, `seed-id` | `services.snowballing.delete_collection` (only while none of its studies was screened); a message, back to *Snowballing* |
 | `new_article/` | GET | `review-id`, `source-id` | frag empty article form |
 | `source_articles/` | GET | `review-id`, `source-id` (`None` = all), `status` (`ALL`/U/A/R/D), `q` (title, DOI or BibTeX key), `starred` (`1`: only the starred), `order` (a column, `-` reverses it), `page`, `per-page` (10, 25 — the default —, 50 or 100; kept in the session), `part` (`list`: only the table and its pager) | frag of a source's tab: its controls and the page of studies with a star column and a pager; filters, search and order apply to the whole list, on the server; 400 text for an unknown status or order |
 | `article_details/` | GET | `review-id`, `article-id` | frag details form (tabs Details, Comments, Full text, Reviewers); its star is moved to the window's title |

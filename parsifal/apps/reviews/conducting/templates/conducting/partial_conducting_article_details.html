@@ -63,6 +63,9 @@
     </ul>
     <div class="tab-content">
       <div role="tabpanel" class="tab-pane active" id="tab-details">
+          {% if article.snowball_collection %}
+            <p class="small text-muted">Found by {% include "conducting/partial_snowball_origin.html" %}.</p>
+          {% endif %}
           <div class="row">
             <div class="col-md-6">
               <div class="form-group">

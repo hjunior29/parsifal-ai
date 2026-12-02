@@ -8,6 +8,7 @@ from django.http import FileResponse, Http404, HttpResponse, HttpResponseBadRequ
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse as r
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_POST
@@ -26,6 +27,7 @@ from parsifal.apps.reviews.models import (
     Review,
     SearchSession,
     SelectionCriteria,
+    SnowballCollection,
     Source,
     StudyDecision,
 )
@@ -42,6 +44,7 @@ from parsifal.apps.reviews.services import (
     reports,
     screening_requests,
     search,
+    snowballing as snowballing_service,
     studies,
     study_columns,
 )
@@ -252,6 +255,92 @@ def _quality_list(request, review):
     )
     context["quality_panels"], context["quality_answers"] = quality_panels(review, context["page"])
     return context
+
+
+SNOWBALLING_TOOLS = ("Scopus", "Web of Science", "Google Scholar", "IEEE Xplore", "ACM Digital Library")
+
+
+@author_required
+@login_required
+def snowballing(request, username, review_name):
+    """
+    Snowballing: by iteration, the seeds (the studies included in the iteration before; the search's for the first),
+    each with its collections in both directions and the import of a new one, and what the iteration found.
+    """
+    review = request.review
+    overview = snowballing_service.overview(review)
+    context = {
+        "review": review,
+        "snowballing": overview,
+        "source": review.sources.filter(pk=overview["source_id"]).first() if overview["source_id"] else None,
+        "directions": SnowballCollection.DIRECTIONS,
+        "tools": SNOWBALLING_TOOLS,
+        "today": timezone.localdate(),
+    }
+    return render(request, "conducting/conducting_snowballing.html", context)
+
+
+def _snowballing_page(review, seed_id=None):
+    url = r("snowballing", args=(review.author.username, review.name))
+    return redirect(f"{url}#seed-{seed_id}" if seed_id else url)
+
+
+@author_required
+@login_required
+@require_POST
+def import_snowball_collection(request):
+    """A collection (Snowballing): the .bib of a seed's references or citations, or none when the tool listed none."""
+    review = request.review
+    seed_id = request.POST.get("seed-id")
+    upload = request.FILES.get("bibtex")
+    none_found = request.POST.get("none-found") == "on"
+    if upload is None and not none_found:
+        messages.error(request, "Choose the .bib file, or tick that the tool listed none.")
+        return _snowballing_page(review, seed_id)
+    try:
+        collection, result = snowballing_service.import_collection(
+            review=review,
+            seed_id=seed_id,
+            direction=request.POST.get("direction"),
+            tool=request.POST.get("tool", ""),
+            content=None if none_found else upload.read(),
+            collected_at=request.POST.get("collected-at", ""),
+            actor=request.user,
+        )
+    except DomainError as error:
+        messages.error(request, str(error))
+        return _snowballing_page(review, seed_id)
+    entries = collection.entries
+    if entries:
+        text = (
+            f"{entries} {'entry' if entries == 1 else 'entries'} from {collection.tool}: {result.imported} new "
+            f"{'study' if result.imported == 1 else 'studies'} to screen, {collection.already_in_review} already in "
+            "the review."
+        )
+    else:
+        text = f"Recorded that {collection.tool} listed none."
+    messages.success(request, text)
+    if result.failed:
+        messages.warning(request, f"{result.failed} could not be read: " + " ".join(result.warnings[:5]))
+    return _snowballing_page(review, seed_id)
+
+
+@author_required
+@login_required
+@require_POST
+def delete_snowball_collection(request):
+    """Delete a collection and the studies it brought in, while none of them has been screened."""
+    review = request.review
+    seed_id = request.POST.get("seed-id")
+    try:
+        snowballing_service.delete_collection(
+            review=review, collection_id=request.POST.get("collection-id"), actor=request.user
+        )
+    except DomainError as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, "Collection deleted, with the studies it brought in.")
+    return _snowballing_page(review, seed_id)
 
 
 @author_required
@@ -672,7 +761,9 @@ def article_details(request):
 
     review = get_object_or_404(Review, pk=review_id)
     article = get_object_or_404(
-        Article.objects.select_related("pdf__uploaded_by", "starred_by__profile"), pk=article_id, review_id=review_id
+        Article.objects.select_related("pdf__uploaded_by", "starred_by__profile", "snowball_collection__seed"),
+        pk=article_id,
+        review_id=review_id,
     )
 
     context = {"review": review, "article": article, "pdf_max_mb": full_texts.max_size_mb()}
@@ -694,7 +785,9 @@ def study_window(request):
     """
     review = get_object_or_404(Review, pk=request.GET.get("review-id"))
     article = get_object_or_404(
-        Article.objects.select_related("pdf__uploaded_by__profile", "source", "selection_criteria"),
+        Article.objects.select_related(
+            "pdf__uploaded_by__profile", "source", "selection_criteria", "snowball_collection__seed"
+        ),
         pk=request.GET.get("article-id"),
         review=review,
     )

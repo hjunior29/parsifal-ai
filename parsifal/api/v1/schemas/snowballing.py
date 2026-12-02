@@ -67,6 +67,7 @@ class IterationOut(Schema):
     included: int
     rejected: int
     pending: int  # still to be decided
+    ended: bool  # both directions of every seed collected, nothing to decide, none included: the snowballing ends
 
 
 class SnowballingOut(Schema):

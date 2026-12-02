@@ -207,6 +207,12 @@ class TestOverview(SnowballingTestCase):
                 second["studies"],
             ),
         )
+        self.assertEqual((False, False), (first["ended"], second["ended"]))
+        with self.subTest(msg="an iteration that collected both ways of every seed and included none ends it"):
+            self.collect(content="", seed=candidate)
+            self.assertFalse(snowballing.overview(self.review)["iterations"][1]["ended"])  # forward not collected
+            self.collect(content="", seed=candidate, direction="forward")
+            self.assertTrue(snowballing.overview(self.review)["iterations"][1]["ended"])
         with self.subTest(msg="a seed no longer included still shows its collections"):
             StudyDecision.objects.filter(article=self.seed).delete()
             row = snowballing.overview(self.review)["iterations"][0]["seeds"][0]

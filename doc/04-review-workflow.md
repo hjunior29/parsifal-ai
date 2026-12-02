@@ -118,6 +118,27 @@ full text; K 6.2.3 reliability with two assessors.
 - Single consolidated decision per article (`Article.status`) — **no
   per-reviewer decisions and no agreement statistics** (K 6.2.3 Kappa).
 
+### 2.3.1 Snowballing — `/<u>/<r>/conducting/snowballing/`
+
+Wohlin 2014 §3; Wohlin et al. 2022 §5 (database search, then snowballing on
+the included studies).
+
+- By iteration, the seeds: the studies included (accepted with a decision at
+  the full text) that the iteration before found — the search's, for the
+  first. Each seed has a Backward cell (its references) and a Forward cell
+  (the studies citing it), with its collections and an *Import* button.
+- *Import* (`snowballing/import/`): the tool the BibTeX was exported from, the
+  date of the collection and the .bib file, or "The tool listed none". Entries
+  the review has (any status; same DOI, or same title unless both DOIs differ)
+  are only counted; the others become unclassified studies of the snowballing
+  source (created as "Snowballing" when there is none), screened in Study
+  Selection like the others. The iteration is the seed's plus one.
+- Each iteration says what it found (included, rejected, to decide) and, when
+  both directions of every seed were collected and none was included, that the
+  snowballing ends there. A collection is deleted with its studies only while
+  none was screened. The screening and study windows say where a study came
+  from (seed, direction, iteration, tool, date).
+
 ### 2.4 Quality assessment — `/<u>/<r>/conducting/quality/`
 
 Prerequisites: sources, imported articles, ≥1 accepted article, QA questions

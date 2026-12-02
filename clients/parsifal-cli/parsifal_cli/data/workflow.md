@@ -82,7 +82,7 @@ parsifal me
    yourself: the studies of a review come only from a database's export. Entries the review has already are only
    counted; the others become unclassified studies of the snowballing source, screened as in step 4 (rounds, AI
    screening with its `--source-id`). A study found and included is a seed of the next iteration; an iteration that
-   included none ends the snowballing. A collection imported by mistake goes with `snowball delete --review R --id C`,
+   collected both directions of every seed and included none ends the snowballing (`ended`). A collection imported by mistake goes with `snowball delete --review R --id C`,
    while none of its studies was screened, only when the human asks.
 6. Quality assessment (accepted articles): `quality assess --review R --article A --question-id Q --answer-id ANS`;
    `quality summary --review R` shows scores against the cutoff. Final selection = accepted AND score > cutoff.

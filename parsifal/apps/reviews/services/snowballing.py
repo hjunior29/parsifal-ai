@@ -255,7 +255,8 @@ def overview(review):
     The snowballing by iteration (Wohlin 2014 §3.2 and Figure 1): iteration n starts from the studies included that
     were found in iteration n − 1 (by the search, for the first), each seed with its collections. A seed no longer
     included still shows when it has collections. Each iteration also says what it found: its studies, how many were
-    included, rejected or are still to be decided; one that included none ends the snowballing.
+    included, rejected or are still to be decided. One that collected both directions of every seed and included
+    none, with nothing left to decide, ends the snowballing (``ended``).
     """
     collections = list(list_collections(review))
     by_seed = {}
@@ -294,12 +295,17 @@ def overview(review):
         rows = sorted(
             by_iteration[iteration], key=lambda row: ((row["article"].title or "").lower(), row["article"].pk)
         )
+        counts = {key: found[iteration, key] for key in ("studies", "included", "rejected", "pending")}
+        collected = sum(len(row["collections"]) for row in rows)
+        both = all({c.direction for c in row["collections"]} >= set(DIRECTIONS) for row in rows if row["included"])
         iterations.append(
             {
                 "iteration": iteration,
                 "seeds": rows,
-                "collections": sum(len(row["collections"]) for row in rows),
-                **{key: found[iteration, key] for key in ("studies", "included", "rejected", "pending")},
+                "collections": collected,
+                **counts,
+                # Every seed collected both ways, everything found decided, nothing included: no next iteration.
+                "ended": bool(collected) and both and not counts["pending"] and not counts["included"],
             }
         )
     snowballing = list(sources(review)[:2])

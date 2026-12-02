@@ -1,0 +1,153 @@
+{% extends 'conducting/conducting.html' %}
+
+{% load static %}
+
+{% comment %}
+  Snowballing (Wohlin 2014): by iteration, the seeds — the studies included in the iteration before, the search's for
+  the first — each with its collections in both directions (services.snowballing.overview). A collection is the
+  BibTeX of the seed's references (backward) or of the studies citing it (forward), exported from a database and
+  imported in the window below; entries the review has already are only counted, the others are studies to screen.
+{% endcomment %}
+
+{% block javascript %}
+  <script type="text/javascript" src="{% static 'js/conducting_snowballing.js' %}?_=1"></script>
+{% endblock javascript %}
+
+{% block tab_content %}
+
+  {% include "conducting/conducting_header.html" with active_tab="snowballing" %}
+
+  <p class="text-muted snowballing-intro">
+    Snowballing collects the references (backward) and the citations (forward) of each included study, the seed.
+    Export them from a database as BibTeX, one file per seed and direction, and import the file here. Entries the
+    review has already are only counted; the others become studies of
+    {% if source %}<a href="{% url 'study_selection' review.author.username review.name %}?source={{ source.id }}">{{ source.name }}</a>{% else %}the snowballing source{% endif %},
+    to screen in Study Selection like the others. A study found and included is a seed of the next iteration.
+  </p>
+
+  {% for iteration in snowballing.iterations %}
+    <div class="panel panel-default">
+      <div class="panel-heading">
+        <h3 class="panel-title">
+          Iteration {{ iteration.iteration }}
+          <small>
+            {% if iteration.iteration == 1 %}seeds: the studies included from the search{% else %}seeds: the studies included that iteration {{ iteration.iteration|add:"-1" }} found{% endif %}
+          </small>
+        </h3>
+      </div>
+      <table class="table table-v-align-middle snowballing-seeds">
+        <thead>
+          <tr>
+            <th>Seed</th>
+            <th>Backward <small class="text-muted">its references</small></th>
+            <th>Forward <small class="text-muted">the studies citing it</small></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for seed in iteration.seeds %}
+            <tr id="seed-{{ seed.article.id }}">
+              <td class="snowballing-seed">
+                {{ seed.article.title|default:"(no title)" }}{% if seed.article.year %} <span class="text-muted">({{ seed.article.year }})</span>{% endif %}
+                {% if not seed.included %}<br><span class="label label-warning" title="Its collections stay; the studies found only through it should not be used">No longer included</span>{% endif %}
+              </td>
+              {% for direction, label in directions %}
+                <td>
+                  {% for collection in seed.collections %}
+                    {% if collection.direction == direction %}
+                      <div class="snowballing-collection">
+                        <strong>{{ collection.tool }}</strong>{% if collection.collected_at %}, {{ collection.collected_at|date:"Y-m-d" }}{% endif %}:
+                        {% if collection.entries %}
+                          {{ collection.entries }} entr{{ collection.entries|pluralize:"y,ies" }},
+                          {{ collection.studies_count }} new{% if collection.already_in_review %}, {{ collection.already_in_review }} already in the review{% endif %}
+                        {% else %}
+                          none listed
+                        {% endif %}
+                        <form method="post" action="{% url 'reviews:conducting:delete_snowball_collection' %}" class="js-delete-collection" data-studies="{{ collection.studies_count }}" style="display: inline;">
+                          {% csrf_token %}
+                          <input type="hidden" name="review-id" value="{{ review.id }}">
+                          <input type="hidden" name="seed-id" value="{{ seed.article.id }}">
+                          <input type="hidden" name="collection-id" value="{{ collection.id }}">
+                          <button type="submit" class="btn btn-link btn-xs" title="Delete this collection and the studies it brought in (only while none was screened)" aria-label="Delete this collection"><span class="glyphicon glyphicon-trash"></span></button>
+                        </form>
+                      </div>
+                    {% endif %}
+                  {% endfor %}
+                  {% if seed.included %}
+                    <button type="button" class="btn btn-default btn-xs js-snowballing-import" data-seed-id="{{ seed.article.id }}" data-title="{{ seed.article.title }}" data-direction="{{ direction }}">
+                      <span class="glyphicon glyphicon-cloud-upload"></span> Import
+                    </button>
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="panel-footer small">
+        {% if iteration.studies %}
+          Found {{ iteration.studies }} new stud{{ iteration.studies|pluralize:"y,ies" }}: {{ iteration.included }} included, {{ iteration.rejected }} rejected, {{ iteration.pending }} to decide.
+        {% elif iteration.collections %}
+          No new study found.
+        {% else %}
+          Nothing collected yet.
+        {% endif %}
+        {% if iteration.ended %}<strong>No new study was included: the snowballing ends here.</strong>{% endif %}
+      </div>
+    </div>
+  {% empty %}
+    <div class="panel panel-default">
+      <div class="panel-body">
+        No study is included yet. The seeds are the studies included at the full text in Study Selection: the first
+        iteration starts from those the search found.
+      </div>
+    </div>
+  {% endfor %}
+
+  <div class="modal fade" id="snowballing-import" tabindex="-1" role="dialog" aria-labelledby="snowballing-import-title">
+    <div class="modal-dialog" role="document">
+      <form class="modal-content" method="post" enctype="multipart/form-data" action="{% url 'reviews:conducting:import_snowball_collection' %}">
+        {% csrf_token %}
+        <input type="hidden" name="review-id" value="{{ review.id }}">
+        <input type="hidden" name="seed-id" value="" class="js-seed">
+        <input type="hidden" name="direction" value="" class="js-direction">
+        <div class="modal-header">
+          <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+          <h4 class="modal-title" id="snowballing-import-title">Import a collection</h4>
+        </div>
+        <div class="modal-body">
+          <p>
+            <span class="js-direction-text" data-backward="The references (backward)" data-forward="The studies citing it (forward)"></span>
+            of <strong class="js-seed-title"></strong>.
+          </p>
+          <div class="form-group">
+            <label for="snowballing-tool" class="control-label">Exported from</label>
+            <input type="text" class="form-control" id="snowballing-tool" name="tool" list="snowballing-tools" maxlength="100" required placeholder="Scopus, Web of Science, Google Scholar…">
+            <datalist id="snowballing-tools">
+              {% for tool in tools %}<option value="{{ tool }}">{% endfor %}
+            </datalist>
+          </div>
+          <div class="form-group">
+            <label for="snowballing-date" class="control-label">Date of the collection</label>
+            <input type="date" class="form-control" id="snowballing-date" name="collected-at" value="{{ today|date:'Y-m-d' }}" required style="width: 180px;">
+          </div>
+          <div class="form-group">
+            <label for="snowballing-file" class="control-label">BibTeX file</label>
+            <input type="file" id="snowballing-file" name="bibtex" accept=".bib,.bibtex">
+            <div class="checkbox">
+              <label><input type="checkbox" name="none-found" class="js-none-found"> The tool listed none</label>
+            </div>
+          </div>
+          <p class="help-block">
+            The entries as the database exported them. Those the review has already, whatever their status, are only
+            counted; the others become unclassified studies to screen.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary"><span class="glyphicon glyphicon-cloud-upload"></span> Import</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+{% endblock tab_content %}

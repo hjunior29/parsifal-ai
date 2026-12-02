@@ -54,6 +54,7 @@
         {% if article.author_keywords %}<dt>Author keywords</dt><dd>{{ article.author_keywords }}</dd>{% endif %}
         {% if article.selection_criteria %}<dt>Criterion</dt><dd>{{ criteria_codes|code_for:article.selection_criteria_id }} {{ article.selection_criteria.description }}</dd>{% endif %}
         <dt>Source</dt><dd>{{ article.source.name }}</dd>
+        {% if article.snowball_collection %}<dt>Found by</dt><dd>{% include "conducting/partial_snowball_origin.html" %}</dd>{% endif %}
         {% if article.bibtex_key %}<dt>BibTeX key</dt><dd>{{ article.bibtex_key }}</dd>{% endif %}
       </dl>
       <h5><strong>Abstract</strong></h5>

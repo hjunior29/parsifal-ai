@@ -104,6 +104,11 @@ urlpatterns = [
         name="study_selection",
     ),
     path(
+        "<str:username>/<str:review_name>/conducting/snowballing/",
+        reviews_conducting_views.snowballing,
+        name="snowballing",
+    ),
+    path(
         "<str:username>/<str:review_name>/conducting/quality/",
         reviews_conducting_views.quality_assessment,
         name="quality_assessment",
