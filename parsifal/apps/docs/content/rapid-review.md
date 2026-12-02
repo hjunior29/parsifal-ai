@@ -89,7 +89,8 @@ round; undoing it restores them there.
 after duplicates, those that passed the title round, the title-and-abstract
 round, and those included at the full text, with what each round has not
 decided yet. The PRISMA 2020 diagram counts both rounds as the screening and
-splits the records excluded by round.
+splits the records excluded by round, also for the other methods, such as
+snowballing.
 
 ## Elsewhere
 

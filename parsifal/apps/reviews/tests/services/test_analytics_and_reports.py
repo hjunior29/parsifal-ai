@@ -281,7 +281,7 @@ class TestPrisma(TestCase):
         decide(study(cls.scopus, "R"), cls.person, FT, "R", cls.method)  # the reason of its full-text decision
         decide(study(cls.snowballing, "A"), cls.person, FT, "A")
         decide(study(cls.snowballing, "R", cls.method), cls.person, FT, "R", cls.method)
-        study(cls.snowballing, "R", cls.language)  # no full-text decision: other methods have no screening
+        study(cls.snowballing, "R", cls.language)  # no full-text decision: excluded at the screening
         study(cls.snowballing, "D")
 
     def test_the_boxes(self):
@@ -305,19 +305,58 @@ class TestPrisma(TestCase):
             {
                 "methods": [{"method": "Citation searching", "records": 4}],
                 "records": 4,
-                "sought": 3,
+                "duplicates": 1,
+                "screened": 3,
+                "excluded": 1,  # rejected before the full text: never sought, assessed or excluded with a reason
+                "excluded_by_people": 1,
+                "excluded_by_automation": 0,
+                "excluded_by_round": None,
+                "sought": 2,
                 "not_retrieved": 0,
-                "assessed": 3,
-                "excluded_reports": [
-                    {"reason": "EC1 Not in English", "studies": 1},
-                    {"reason": "EC3 No evaluation", "studies": 1},
-                ],
+                "assessed": 2,
+                "excluded_reports": [{"reason": "EC3 No evaluation", "studies": 1}],
                 "included": 1,
             },
             prisma["other_methods"],
         )
         self.assertEqual(3, prisma["included"])  # 2 from the databases, 1 from snowballing
         self.assertEqual(prisma["screened"], prisma["excluded"] + prisma["sought"] + prisma["awaiting_screening"])
+
+    def test_a_rapid_review_screens_the_other_methods_by_round(self):
+        review = ReviewFactory(sources=[self.snowballing], review_type="rapid")
+        SearchSession.objects.create(review=review, source=self.snowballing, search_type=SearchSession.SNOWBALLING)
+        agent = agents.create_agent(review=review, actor=review.author, name="Jev").agent.user
+
+        def candidate(status, *decided):
+            article = ArticleFactory(review=review, source=self.snowballing, status=status)
+            for user, stage, decision in decided:
+                StudyDecision.objects.create(review=review, article=article, user=user, stage=stage, status=decision)
+
+        candidate("R", (review.author, StudyDecision.TITLE, "R"))  # rejected by its title in the reference list
+        candidate("R", (agent, StudyDecision.TITLE_ABSTRACT, "R"))
+        candidate("A", (review.author, StudyDecision.TITLE, "A"), (review.author, StudyDecision.FULL_TEXT, "A"))
+        other = analytics.prisma(review)["other_methods"]
+        self.assertEqual(
+            (3, 3, 2, 1, 1, 1, 1, 1),
+            tuple(
+                other[key]
+                for key in (
+                    "records",
+                    "screened",
+                    "excluded",
+                    "excluded_by_people",
+                    "excluded_by_automation",
+                    "sought",
+                    "assessed",
+                    "included",
+                )
+            ),
+        )
+        self.assertEqual([], other["excluded_reports"])
+        self.assertEqual(
+            [("title", 1), ("title_abstract", 1)],
+            [(row["stage"], row["excluded"]) for row in other["excluded_by_round"]],
+        )
 
     def test_not_retrieved_is_a_criterion_of_the_full_text(self):
         analytics.set_prisma_not_retrieved(review=self.review, criteria_id=self.missing.pk)

@@ -135,20 +135,27 @@ class PrismaReasonOut(Schema):
     studies: int
 
 
+class PrismaRoundOut(Schema):
+    stage: str  # title or title_abstract
+    label: str
+    excluded: int  # records excluded at that round
+
+
 class PrismaOtherMethodsOut(Schema):
     methods: list[PrismaMethodOut]
     records: int
+    # Screened like the databases, but the diagram has no boxes for it in this column (PRISMA 2020 item 16a).
+    duplicates: int
+    screened: int
+    excluded: int  # rejected before the full text: never sought
+    excluded_by_people: int
+    excluded_by_automation: int
+    excluded_by_round: list[PrismaRoundOut] | None = None  # rapid reviews
     sought: int
     not_retrieved: int
     assessed: int
     excluded_reports: list[PrismaReasonOut]
     included: int
-
-
-class PrismaRoundOut(Schema):
-    stage: str  # title or title_abstract
-    label: str
-    excluded: int  # records excluded at that round
 
 
 class FunnelRowOut(Schema):

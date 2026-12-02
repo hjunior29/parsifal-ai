@@ -635,6 +635,13 @@ text, and the definitive one is at the full text, with a criterion.
 - Boxes that do not apply are left out (previous studies, registers,
   automation before screening, other removals). Sources searched by
   snowballing, manual or other searches form the "other methods" column.
+  Amended 2026-12-02: that column is screened too. A study rejected there
+  without a full-text decision was excluded at the screening, so it is not
+  a report sought, assessed or excluded with a reason (a reference rejected
+  by its title was never sought). The template has no screening boxes in
+  that column and none is drawn: its duplicates, records screened and
+  records excluded (by people and automation tools, by round) are in the
+  numbers and below the diagram, for the text of item 16a.
 - Data Analysis only (SVG drawn in the browser, downloaded as SVG or PNG); the
   API, CLI and MCP give the numbers (`analytics_prisma`,
   `analytics_prisma_settings`). Not in the .docx.

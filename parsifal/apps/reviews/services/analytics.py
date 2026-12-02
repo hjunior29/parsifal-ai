@@ -268,11 +268,10 @@ OTHER_METHODS = {  # how a search session that is not a database search appears 
 NO_REASON = "No reason given"
 
 
-def _eligibility(studies, full_text, not_retrieved, *, screened):
+def _eligibility(studies, full_text, not_retrieved):
     """
-    The PRISMA boxes of a column of studies (none duplicated). With ``screened`` (databases and registers), studies
-    rejected without a full-text decision were excluded at the screening of titles and abstracts; in "other methods"
-    there is no such screening and every rejection is a report excluded.
+    The PRISMA boxes of a column of studies (none duplicated): a study rejected without a full-text decision was
+    excluded at the screening, one rejected with it is a report excluded (or not retrieved).
     """
     boxes = {
         "excluded": 0,
@@ -289,7 +288,7 @@ def _eligibility(studies, full_text, not_retrieved, *, screened):
         decided = study["id"] in full_text
         if study["status"] == Article.UNCLASSIFIED and not decided:
             boxes["awaiting_screening"] += 1
-        elif study["status"] == Article.REJECTED and not decided and screened:
+        elif study["status"] == Article.REJECTED and not decided:
             boxes["excluded"] += 1
             boxes["excluded_by_automation" if study["by_agent"] else "excluded_by_people"] += 1
             boxes["by_round"][study["round"]] += 1
@@ -307,6 +306,12 @@ def _eligibility(studies, full_text, not_retrieved, *, screened):
     boxes["assessed"] = excluded_reports + boxes["included"]
     boxes["sought"] = boxes["assessed"] + boxes["not_retrieved"] + boxes["awaiting_full_text"]
     return boxes
+
+
+def _by_round(boxes, screening):
+    """The records of a column excluded at each screening round of a rapid review."""
+    labels = dict(StudyDecision.STAGES)
+    return [{"stage": stage, "label": str(labels[stage]), "excluded": boxes["by_round"][stage]} for stage in screening]
 
 
 def _reasons(counter, descriptions):
@@ -330,6 +335,9 @@ def prisma(review):
     - Studies included: accepted at the full text. Quality is assessed on the included studies (PRISMA item 18), so
       the quality cutoff is no box of the flow.
     - Awaiting: studies still unclassified, and accepted at the screening without a full-text decision yet.
+    - "Other methods" are screened too, but the diagram has no screening boxes there: their duplicates, records
+      screened and records excluded (by people and automation tools, by round) are numbers of the column outside
+      the diagram (PRISMA 2020 item 16a). A study rejected there before the full text was never sought.
 
     A rapid review screens in two rounds before the full text, the titles and then the titles and abstracts: both
     are "the screening", and the records excluded are also split by round (``excluded_by_round``), by the round of
@@ -367,7 +375,7 @@ def prisma(review):
     )
     sources = dict(review.sources.values_list("pk", "name"))
     databases, other = Counter(), Counter()
-    database_studies, other_studies, duplicates = [], [], 0
+    database_studies, other_studies, duplicates, other_duplicates = [], [], 0, 0
     for article_id, source_id, status, criteria_id in review.article_set.values_list(
         "pk", "source_id", "status", "selection_criteria_id"
     ):
@@ -381,7 +389,9 @@ def prisma(review):
         }
         if source_id in methods:
             other[OTHER_METHODS[methods[source_id]]] += 1
-            if status != Article.DUPLICATED:
+            if status == Article.DUPLICATED:
+                other_duplicates += 1
+            else:
                 other_studies.append(study)
             continue
         databases[sources.get(source_id) or "Other"] += 1
@@ -393,7 +403,7 @@ def prisma(review):
     descriptions = {
         criterion.pk: codes.label(criterion.code, criterion.description) for criterion in codes.criteria(review)
     }
-    main = _eligibility(database_studies, full_text, not_retrieved, screened=True)
+    main = _eligibility(database_studies, full_text, not_retrieved)
     result = {
         "databases": [{"source": name, "records": count} for name, count in sorted(databases.items())],
         "records": sum(databases.values()),
@@ -414,15 +424,18 @@ def prisma(review):
         "excluded_by_round": None,
     }
     if review.is_rapid_review:
-        labels = dict(StudyDecision.STAGES)
-        result["excluded_by_round"] = [
-            {"stage": stage, "label": str(labels[stage]), "excluded": main["by_round"][stage]} for stage in screening
-        ]
+        result["excluded_by_round"] = _by_round(main, screening)
     if other:
-        extra = _eligibility(other_studies, full_text, not_retrieved, screened=False)
+        extra = _eligibility(other_studies, full_text, not_retrieved)
         result["other_methods"] = {
             "methods": [{"method": name, "records": count} for name, count in sorted(other.items())],
             "records": sum(other.values()),
+            "duplicates": other_duplicates,
+            "screened": len(other_studies),
+            "excluded": extra["excluded"],
+            "excluded_by_people": extra["excluded_by_people"],
+            "excluded_by_automation": extra["excluded_by_automation"],
+            "excluded_by_round": _by_round(extra, screening) if review.is_rapid_review else None,
             "sought": extra["sought"],
             "not_retrieved": extra["not_retrieved"],
             "assessed": extra["assessed"],

@@ -222,6 +222,32 @@ $(function () {
         " no full-text decision yet (Reviewers tab of the study)");
     }
     $(".js-prisma-awaiting").text(awaiting.length ? "Not final: " + awaiting.join("; ") + "." : "").toggle(awaiting.length > 0);
+    $(".js-prisma-other-screening").text(otherScreening(other)).toggle(!!other);
+  }
+
+  /* Other methods are screened too, but the template has no screening boxes in their column: the numbers go below
+     the diagram, for the text of the selection (PRISMA 2020 item 16a). */
+  function otherScreening(other) {
+    if (!other) {
+      return "";
+    }
+    function plural(count, word) {
+      return count + " " + word + (count === 1 ? "" : "s");
+    }
+    var parts = [];
+    if (other.duplicates) {
+      parts.push(plural(other.duplicates, "duplicate") + " removed");
+    }
+    parts.push(plural(other.screened, "record") + " screened");
+    var detail = [];
+    if (other.excluded_by_automation) {
+      detail.push(other.excluded_by_people + " by people", other.excluded_by_automation + " by automation tools");
+    }
+    $.each(other.excluded_by_round || [], function (_, row) {
+      detail.push(row.excluded + " at the " + row.label.toLowerCase());
+    });
+    parts.push(other.excluded + " excluded at the screening" + (detail.length ? " (" + detail.join(", ") + ")" : ""));
+    return "Other methods, outside the diagram (it has no screening boxes there): " + parts.join(", ") + ".";
   }
 
   function download(blob, name) {

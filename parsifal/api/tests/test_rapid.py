@@ -92,6 +92,14 @@ class TestRoundsApi(ApiTestCase):
         self.assertEqual(["records", "title", "title_abstract", "full_text"], [row["key"] for row in funnel])
         prisma = self.api("get", self.review_path("/analytics/prisma")).json()
         self.assertEqual(["title", "title_abstract"], [row["stage"] for row in prisma["excluded_by_round"]])
+        with self.subTest(msg="other methods are screened too"):
+            self.api("patch", self.review_path(f"/sources/{self.source.pk}/search"), {"search_type": "snowballing"})
+            self.api(
+                "post", self.review_path("/articles/status"), {"ids": [self.one.pk], "status": "R", "stage": "title"}
+            )
+            other = self.api("get", self.review_path("/analytics/prisma")).json()["other_methods"]
+            self.assertEqual((2, 1, 0, 0), (other["screened"], other["excluded"], other["sought"], other["assessed"]))
+            self.assertEqual([1, 0], [row["excluded"] for row in other["excluded_by_round"]])
         Review.objects.filter(pk=self.review.pk).update(review_type=Review.SLR)
         self.assertEqual(422, self.api("get", self.review_path("/analytics/funnel")).status_code)
         self.assertEqual(

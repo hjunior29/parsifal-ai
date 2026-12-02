@@ -15,7 +15,7 @@
   <script src="https://www.gstatic.com/charts/loader.js"></script>
   {% compress js %}
     <script src="{% static 'js/conducting_data_analysis.js' %}?v=3"></script>
-    <script src="{% static 'js/conducting_prisma.js' %}?v=2"></script>
+    <script src="{% static 'js/conducting_prisma.js' %}?v=3"></script>
   {% endcompress %}
 {% endblock javascript %}
 
@@ -152,6 +152,7 @@
       <div class="panel-body">
         <p class="text-warning small js-prisma-awaiting" style="display: none;"></p>
         <div id="analysis-prisma"></div>
+        <p class="small js-prisma-other-screening" style="display: none;"></p>
         <form class="form-inline small prisma-settings" onsubmit="return false;">
           {% csrf_token %}
           <label for="prisma-not-retrieved">Full text not retrieved:</label>
@@ -168,7 +169,8 @@
           the screening of titles and abstracts (by automation tools when only AI agents rejected it); one with a
           full-text decision (Reviewers tab of the study) was assessed for eligibility, and is included when accepted.
           Duplicates are removed before the screening; sources searched by snowballing, manual or other searches
-          (Search tab) are other methods.
+          (Search tab) are other methods, screened the same way: a study rejected there before the full text was never
+          sought for retrieval.
         </p>
         {{ prisma|json_script:"analysis-prisma-data" }}
       </div>

@@ -1948,7 +1948,7 @@ OPERATIONS = (
         "prisma",
         "The PRISMA 2020 flow diagram in numbers: identified per source, duplicates, screened, excluded (people and "
         "automation tools; in rapid reviews, by round), sought, not retrieved, assessed, excluded by criterion, "
-        "included, still awaiting.",
+        "included, still awaiting; other_methods (snowballing, manual, other) screened too, with its own numbers.",
         (REVIEW,),
     ),
     Operation(
