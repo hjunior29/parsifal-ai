@@ -67,10 +67,12 @@ jobs:
           cache-to: type=gha,mode=max
       - name: Smoke test
         run: |
+          set -o pipefail
           mkdir -p data
           docker run --rm -v "$PWD/data:/data" -e SECRET_KEY=smoke parsifal-ai:smoke \
             init --username smoke --email smoke@example.org --password 'Sm0ke-Passw0rd!' --token smoke | tee init.out
           TOKEN=$(grep -o 'pfl_[A-Za-z0-9_-]*' init.out | head -1)
+          test -n "$TOKEN"
           CID=$(docker run -d -v "$PWD/data:/data" -e SECRET_KEY=smoke -p 8000:8000 parsifal-ai:smoke serve)
           for i in $(seq 1 30); do curl -sf http://localhost:8000/health && break; sleep 2; done
           curl -sf -o /dev/null http://localhost:8000/login/
