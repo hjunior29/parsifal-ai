@@ -14,7 +14,7 @@ documentation; the roadmap schedules them.
 | A4 | `reviews/models.py` `Article.year` is `CharField` | **Fixed in phase 2.** `Article.year_int` (parsed from `year` on save) backs `analytics.final_selection_by_year`; unknown years are reported as `None`. | — |
 | A5 | `DataExtraction._set_select_many_value` | **Addressed in phase 2.** `services.extraction.set_value` has set semantics (`values=[...]`); the legacy UI keeps toggling through `toggle_select_value`. | — |
 | A8 | `conducting/views.py` BibTeX import (upstream) | **Fixed in phase 2.** Upstream read `entry["id"]`/`entry["type"]`, but bibtexparser exposes them as `ID`/`ENTRYTYPE`, so `bibtex_key` was never stored and `document_type` only came from Scopus' `document_type` field. | `services.studies.BIBTEX_FIELD_ALIASES`. |
-| A6 | `.env.example` `EMAIL_BACKEND` | Listed but never read by settings; local uses console, production SMTP. | Read it with `config()` with a sensible default. |
+| A6 (resolved 2026-12-14: no SMTP, console backend fixed) | `.env.example` `EMAIL_BACKEND` | Listed but never read by settings; local uses console, production SMTP. | Read it with `config()` with a sensible default. |
 | A7 | `base.py` `LOCALE_PATHS` | Points to `parsifal/locale` which does not exist; pt-br advertised but absent. | Drop `pt-br` or add translations. |
 
 ## B. Authorization gaps (must not be replicated by the API)

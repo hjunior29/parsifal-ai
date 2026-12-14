@@ -125,6 +125,20 @@ The CLI/MCP client package shares the same minimum.
 - Moving to 3.12 later is a configuration change (tox, CI, Dockerfile).
 - Django 5.x upgrade remains an optional phase.
 
+**Amendment (2026-12-14).** Before the first production deploy Django moved to
+**5.2 LTS** (5.2.20): 4.2.28 had open advisories, several fixed only in 5.x.
+It needed django-compressor 4.7.0 (4.1 imports `get_storage_class`, removed in
+Django 5.1) and one test that matched a `<select>` tag exactly (Django 5 adds
+`aria-describedby` for help text). requests moved to 2.34.2 for the same reason.
+
+The server runtime moved to **Python 3.12** at the same time (Dockerfile, tox,
+CI): 3.10 reached end-of-life in October 2026, and django-compressor 4.7
+requires ≥ 3.11. The CLI/MCP client keeps `requires-python >= 3.10`: it does
+not import Django.
+
+The same day SMTP was removed: with sign-up closed and no invites (ADR-008) the
+only e-mail left was the password reset, which now always goes to the log.
+
 ---
 
 ## ADR-006 — Support both SLR (Kitchenham & Charters 2007) and SMS (Petersen et al. 2015)

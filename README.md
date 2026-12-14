@@ -32,8 +32,8 @@ Performing a systematic literature review is a labor-intensive task that require
 
 The project is currently running on the following versions:
 
-* Python 3.10+
-* Django 4.2
+* Python 3.12+
+* Django 5.2
 * SQLite
 * Bootstrap 3.4
 * jQuery 3.6
@@ -47,7 +47,14 @@ docker compose run --rm parsifal init --username alice --email you@example.org -
 docker compose up -d            # http://localhost:8000 — data lives in ./data
 ```
 
-See [doc/16-self-hosting.md](doc/16-self-hosting.md) for HTTPS, e-mail, backups and upgrades.
+Also natively (systemd) or on [Fly.io](https://fly.io) with no server of your own:
+
+```bash
+make fly-setup FLY_APP=meu-parsifal && make fly-init FLY_APP=meu-parsifal USERNAME=alice
+make release VERSION=3.0.1 && make fly-update FLY_APP=meu-parsifal   # publish a version, update the instance
+```
+
+See [doc/16-self-hosting.md](doc/16-self-hosting.md) for HTTPS, backups and updates.
 
 ## Running Locally
 
@@ -58,10 +65,10 @@ git clone https://github.com/hjunior29/parsifal-ai.git
 cd parsifal-ai
 ```
 
-Create a virtualenv with Python 3.10 or newer and install the development requirements:
+Create a virtualenv with Python 3.12 or newer and install the development requirements:
 
 ```bash
-python3.10 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements/local.txt
 ```

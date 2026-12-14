@@ -111,3 +111,6 @@ venv.bak/
 
 .idea/
 .DS_Store
+
+# Backups downloaded by make fly-backup
+backups/

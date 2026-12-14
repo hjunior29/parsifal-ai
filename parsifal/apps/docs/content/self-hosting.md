@@ -20,15 +20,20 @@ with `--token`, prints an API token once. The container's default command
 (`serve`) migrates on every start and runs gunicorn; `docker compose run --rm
 parsifal manage <command>` runs any management command.
 
-## Plain Python
+## Native (systemd)
+
+Python 3.12 and a virtualenv, run by systemd with the same start-up as the
+container: `deploy/systemd/parsifal.service`, step by step in the repository's
+`doc/16-self-hosting.md` (Option B).
+
+## Fly.io
+
+No server of your own: one small machine that stops while nobody uses it, with
+the data on a volume. From the repository, with `flyctl` logged in:
 
 ```bash
-python3.10 -m venv .venv && source .venv/bin/activate
-pip install -r requirements/production.txt
-export DJANGO_SETTINGS_MODULE=parsifal.settings.production SECRET_KEY=... ALLOWED_HOSTS=parsifal.example.org
-python manage.py collectstatic --noinput
-python manage.py init --username alice --email you@example.org --token cli
-gunicorn parsifal.wsgi:application --bind 0.0.0.0:8000 --workers 2
+make fly-setup FLY_APP=meu-parsifal
+make fly-init FLY_APP=meu-parsifal USERNAME=alice
 ```
 
 ## Settings that matter
@@ -42,7 +47,6 @@ gunicorn parsifal.wsgi:application --bind 0.0.0.0:8000 --workers 2
 | `PARSIFAL_ALLOW_SIGNUP` | `False` | Open registration. |
 | `PARSIFAL_HTTPS` | `False` | Secure cookies, HSTS and HTTPS redirect when behind TLS. |
 | `CSRF_TRUSTED_ORIGINS` | empty | Public origin when it differs from the host Django sees. |
-| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL` | console | Without `EMAIL_HOST`, e-mails (password reset) are written to the log. |
 | `PARSIFAL_PDF_MAX_MB` | `50` | Largest PDF accepted per study, and largest file per manuscript version. |
 | `PARSIFAL_REVIEW_BACKUPS_KEEP` | `10` | Backups kept per review (Review settings → Backups). |
 | `PARSIFAL_BACKUP_KEEP` | `10` | Docker: instance backups kept when `serve` takes one before migrations. |
@@ -97,9 +101,15 @@ becomes a new review in **New review → Import a review backup**, here or in
 another Parsifal; people are matched by username (those without an account get
 an inactive one) and AI agents come back without tokens.
 
-## Upgrading
+## Updating
 
-Take a backup, `git pull`, rebuild (`docker compose build && docker compose up -d`)
-or `pip install -r requirements/production.txt && python manage.py migrate &&
-python manage.py collectstatic --noinput`. Migrations run automatically when the
-container starts.
+On start an instance backs up its database and runs the waiting migrations by
+itself, so updating is one command: `make fly-update FLY_APP=...` (Fly.io),
+`docker compose pull && docker compose up -d` (Docker) or `git pull`, `pip
+install -r requirements/production.txt` and `sudo systemctl restart parsifal`
+(native).
+
+## E-mail
+
+There is no SMTP. The password-reset e-mail (*Forgot your password?*) is
+written to the log, where the administrator copies the link.

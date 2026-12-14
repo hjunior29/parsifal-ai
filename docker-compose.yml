@@ -1,9 +1,12 @@
 services:
   parsifal:
+    # The released image (docker compose pull && docker compose up -d updates it); docker compose build builds
+    # this checkout under the same name instead. PARSIFAL_TAG pins a version (e.g. 3.0.0 or 3.0).
+    image: ghcr.io/hjunior29/parsifal-ai:${PARSIFAL_TAG:-latest}
     build: .
-    image: parsifal-ai:local
     ports:
-      - "${PARSIFAL_PORT:-8000}:8000"
+      # PARSIFAL_BIND=127.0.0.1 when a reverse proxy on this host is the only client.
+      - "${PARSIFAL_BIND:-0.0.0.0}:${PARSIFAL_PORT:-8000}:8000"
     volumes:
       # Database (SQLite), the studies' PDFs and backups live here. Back this directory up.
       - ./data:/data
@@ -16,8 +19,4 @@ services:
       DEBUG: "False"
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/login/')"]
-      interval: 30s
-      timeout: 5s
-      retries: 5
+    # The image's HEALTHCHECK calls /health.

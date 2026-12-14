@@ -10,7 +10,7 @@ All settings live in `parsifal/settings/`. `manage.py` defaults to
 |--------|---------|-----------------|
 | `base.py` | — | Everything common: apps, middleware, templates, DB, auth, i18n, static/media, third-party keys. |
 | `local.py` | base | Adds `debug_toolbar`, and `silk` (profiler) only when `SILK=1` (it writes every request and query into the database); console e-mail backend. |
-| `production.py` | base | Phase 6: security headers/cookies gated by `PARSIFAL_HTTPS`; SMTP when `EMAIL_HOST` is set, console backend otherwise; `CSRF_TRUSTED_ORIGINS`. Used by the Docker image. |
+| `production.py` | base | Phase 6: security headers/cookies gated by `PARSIFAL_HTTPS`; e-mail always to the console/log (no SMTP, since 2026-12-14); `CSRF_TRUSTED_ORIGINS`. Used by the Docker image. |
 | `tests.py` | base | MD5 password hasher (speed); `GOOGLE_RECAPTCHA_ENABLED = False`. |
 
 Configuration values are read with `python-decouple` (`config(...)`) from the
@@ -43,10 +43,8 @@ template). `DATABASE_URL` is parsed by `dj-database-url`.
 | `JEV_REQUESTS_PER_MINUTE` | `1080` | `core/jev.py` | Requests per minute sent to Jev with one key, across the threads of a process (TypeSafe allows 1,200); a 429 holds them all for its Retry-After. Lower it if Jev answers 429 often; `0` turns the spacing off. |
 | `PARSIFAL_HTTPS` | `False` | `production.py` | Phase 6. Enables secure cookies, HSTS and the HTTPS redirect. |
 | `CSRF_TRUSTED_ORIGINS` | empty (CSV) | `production.py` | Phase 6. |
-| `EMAIL_BACKEND`, `DEFAULT_FROM_EMAIL`, `SERVER_EMAIL` | console backend / `Parsifal <noreply@localhost>` | `production.py` | Phase 6. SMTP is used automatically when `EMAIL_HOST` is set. |
+| `EMAIL_BACKEND` | console (fixed) | settings | No SMTP since 2026-12-14: the password reset is written to the log. |
 | ~~`GOOGLE_ANALYTICS_UA`, `GOOGLE_RECAPTCHA_*`, `SENTRY_DSN`~~ | — | — | Removed in phase 1 (ADR-003). |
-| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` | required in `production.py` | invites, password reset | Keep optional; self-hosted may use console/file backend. |
-| `EMAIL_BACKEND` | (only in `.env.example`) | not read by settings | `.env.example` lists it but `base.py` never calls `config("EMAIL_BACKEND")`; `local.py` hard-codes the console backend. |
 
 Other notable constants in `base.py`:
 
@@ -78,7 +76,7 @@ exposes `parsifal_version`, `parsifal_release`, `parsifal_environment` and
 ## Running locally (current state)
 
 ```bash
-uv venv --python 3.10 .venv           # or python3.10 -m venv .venv
+uv venv --python 3.12 .venv           # or python3.12 -m venv .venv
 uv pip install --python .venv/bin/python -r requirements/local.txt
 cp .env.example .env                   # optional: every value has a local default
 .venv/bin/python manage.py migrate     # creates ./data/parsifal.sqlite3
@@ -94,7 +92,7 @@ and `towncrier` on top of `tests.txt`.
 
 | Command | File | Purpose |
 |---------|------|---------|
-| `environment` | `apps/core/management/commands/environment.py` | Prints `PARSIFAL_ENVIRONMENT` (used by `bin/deploy`). |
+| `environment` | `apps/core/management/commands/environment.py` | Prints `PARSIFAL_ENVIRONMENT`. |
 | `release` | `apps/core/management/commands/release.py` | Prints `parsifal@<version>`. |
 | `init` | `apps/core/management/commands/init.py` | Phase 3. Migrate, load default sources, create the administrator (`--username`, `--email`, `--password`; random password printed if omitted), optionally `--token NAME` prints an API token; warns about an insecure `SECRET_KEY`. Idempotent. |
 | `create_api_token` | `apps/core/management/commands/create_api_token.py` | Phase 3. `--user <username> [--name CLI]` prints a new token. |
@@ -106,24 +104,21 @@ documented in [14-api.md](14-api.md).
 
 ## Deployment (fork)
 
-See [16-self-hosting.md](16-self-hosting.md): `Dockerfile` + `docker-compose.yml`
-(single container, `./data` volume), `bin/entrypoint.sh`, WhiteNoise for
-static files, Django-served `/media/`, `manage.py backup`/`restore`.
+See [16-self-hosting.md](16-self-hosting.md). Two ways, one start-up script
+(`bin/entrypoint.sh serve`: backup when migrations wait, migrate, default
+sources, gunicorn):
 
-## Upstream deployment (for reference)
+- Docker: `Dockerfile` + `docker-compose.yml` (single container, `./data` volume).
+- Native: `deploy/systemd/parsifal.service` (virtualenv, `/var/lib/parsifal`,
+  gunicorn on `127.0.0.1:8000`, `PARSIFAL_COLLECTSTATIC=True`).
 
-The upstream production layout, encoded in `bin/` and `etc/`:
+WhiteNoise serves the static files; `deploy/Caddyfile` and `deploy/nginx.conf` are
+reverse-proxy examples for HTTPS. `requirements/production.txt` = base + s3 +
+`gunicorn`.
 
-- `bin/gunicorn_start` — gunicorn, 3 workers, Unix socket `/home/parsifal/run/gunicorn.sock`, `parsifal.settings.production`.
-- `etc/supervisord` — supervisor program running `gunicorn_start`.
-- `etc/nginx.conf` — TLS termination, redirects `www.` → apex, serves `/static/` and `/media/` from `/home/parsifal/{static,media}`, proxies the rest to gunicorn with `X-Forwarded-*` headers (`SECURE_PROXY_SSL_HEADER` relies on them).
-- `bin/deploy` — `git pull`, `pip install -r requirements/production.txt`, `migrate`, `collectstatic`, `supervisorctl restart`, then Sentry release bookkeeping.
-
-`requirements/production.txt` = base + `gunicorn` (`sentry-sdk` removed in phase 1).
-
-None of this is used by the fork's target (single container / single process
-with SQLite); it is documented so the design in
-[11-system-design.md](11-system-design.md) can replace it deliberately.
+The upstream layout (`bin/gunicorn_start`, `bin/deploy`, `etc/supervisord`, an
+nginx config for parsif.al, Sentry release bookkeeping) was removed on
+2026-12-14; it is in the git history.
 
 ## Continuous integration
 
@@ -144,9 +139,9 @@ with the Postgres default.
 ## Code quality tooling
 
 - `make build` → `isort parsifal && black parsifal && flake8 parsifal && makemigrations --check`.
-- `pyproject.toml`: black line length 119, target `py310`, excludes `migrations`.
+- `pyproject.toml`: black line length 119, target `py312`, excludes `migrations`.
 - `setup.cfg`: flake8 (119 cols, ignores migrations), coverage (branch, omits migrations and tests), isort (Django section, first-party `parsifal`).
-- `tox.ini`: envs `py310`, `flake8`, `isort`, `migrations` (`basepython = python3.10`).
+- `tox.ini`: envs `py312`, `cli`, `flake8`, `isort`, `migrations` (`basepython = python3.12`).
 - `towncrier`: changelog fragments in `parsifal/newsfragments/`, compiled into `CHANGELOG.md`.
 
 ## Versioning

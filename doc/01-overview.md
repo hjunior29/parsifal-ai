@@ -42,8 +42,8 @@ add a small number of changes that unlock a very different way of using it.
 
 | Layer | Technology | Notes |
 |-------|------------|-------|
-| Language | Python 3.9 (upstream) → **3.10 minimum** (fork, ADR-005) | Upgraded in phase 0. |
-| Framework | Django 4.2.28 | Settings split into `base/local/production/tests`. |
+| Language | Python 3.9 (upstream) → 3.10 (phase 0) → **3.12** server, ≥ 3.10 CLI (ADR-005) | 3.12 since 2026-12-14. |
+| Framework | Django 5.2.20 | Settings split into `base/local/production/tests`. |
 | Database | PostgreSQL 12 (upstream) → **SQLite** (fork) | `dj-database-url` reads `DATABASE_URL`. |
 | Frontend | Bootstrap 3.4, jQuery 3.6, Mustache, server-rendered templates | Pages call AJAX endpoints that return HTML fragments or plain text. |
 | Static files | django-compressor | `COMPRESS_ENABLED` defaults to `not DEBUG`. |

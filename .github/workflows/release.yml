@@ -1,0 +1,124 @@
+# Parsifal release, started by a `vX.Y.Z` tag (make release VERSION=X.Y.Z). The tag is the version: it becomes
+# PARSIFAL_VERSION (without the "v") inside the image. There is no version to edit in the code.
+#
+#   test    → the suite, migrations check and the CLI tests (the same as CI)
+#   docker  → builds the image, boots it (init, serve, /health, the API) and only then pushes it to GHCR,
+#             multi-arch (amd64, arm64), tagged X.Y.Z, X.Y and latest
+#   release → GitHub Release with generated notes
+#   fly     → optional: deploys the new image to Fly.io when the repository has the variable FLY_APPS
+#             (app names separated by spaces) and the secret FLY_API_TOKEN (fly tokens create deploy -a <app>)
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: The tag is a version
+        run: |
+          if ! echo "$GITHUB_REF_NAME" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "Tag ${GITHUB_REF_NAME} is not a version (vX.Y.Z)."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - run: pip install -r requirements/tests.txt
+      - run: python manage.py test --settings=parsifal.settings.tests --parallel
+      - run: python manage.py makemigrations --check --dry-run --settings=parsifal.settings.tests
+      - run: python -m pytest -q clients/parsifal-cli
+
+  docker:
+    name: Docker image
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
+      - name: Build for the smoke test
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: parsifal-ai:smoke
+          build-args: PARSIFAL_VERSION=${{ steps.meta.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test
+        run: |
+          mkdir -p data
+          docker run --rm -v "$PWD/data:/data" -e SECRET_KEY=smoke parsifal-ai:smoke \
+            init --username smoke --email smoke@example.org --password 'Sm0ke-Passw0rd!' --token smoke | tee init.out
+          TOKEN=$(grep -o 'pfl_[A-Za-z0-9_-]*' init.out | head -1)
+          CID=$(docker run -d -v "$PWD/data:/data" -e SECRET_KEY=smoke -p 8000:8000 parsifal-ai:smoke serve)
+          for i in $(seq 1 30); do curl -sf http://localhost:8000/health && break; sleep 2; done
+          curl -sf -o /dev/null http://localhost:8000/login/
+          curl -sf -o /dev/null http://localhost:8000/static/css/parsifal.css
+          curl -sf -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/v1/me | grep -q '"smoke"'
+          docker logs "$CID" | tail -20
+          docker rm -f "$CID"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push (amd64 and arm64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: PARSIFAL_VERSION=${{ steps.meta.outputs.version }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  release:
+    name: GitHub Release
+    needs: docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+
+  fly:
+    name: Deploy to Fly.io
+    needs: docker
+    if: vars.FLY_APPS != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Deploy
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          IMAGE: ghcr.io/${{ github.repository }}:${{ github.ref_name }}
+        run: |
+          IMAGE="${IMAGE/:v/:}"
+          for app in ${{ vars.FLY_APPS }}; do
+            echo "Deploying $IMAGE to $app"
+            flyctl deploy -c deploy/fly.toml -a "$app" --ha=false --image "$IMAGE"
+          done

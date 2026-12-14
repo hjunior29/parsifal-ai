@@ -70,6 +70,8 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 10485760
 # ==============================================================================
 
 MIDDLEWARE = [
+    # First: /health answers before the host check and the HTTPS redirect (see the middleware).
+    "parsifal.apps.core.middleware.HealthCheckMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -248,8 +250,8 @@ NINJA_PAGINATION_MAX_LIMIT = 1000
 PARSIFAL_RELEASE = f"parsifal@{parsifal.__version__}"
 PARSIFAL_ENVIRONMENT = config("PARSIFAL_ENVIRONMENT", default=Environments.LOCAL)
 
-# Self-hosted instances are closed by default: accounts are created by the administrator or through
-# co-author invites. Set to True to let anyone register.
+# Self-hosted instances are closed by default: accounts are created by the administrator.
+# Set to True to let anyone register.
 PARSIFAL_ALLOW_SIGNUP = config("PARSIFAL_ALLOW_SIGNUP", default=False, cast=bool)
 
 # Jev (TypeSafe), used by the AI screening. Each user sets the API key in Settings → Integrations, and a review's

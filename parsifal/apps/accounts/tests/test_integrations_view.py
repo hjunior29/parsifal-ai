@@ -133,7 +133,7 @@ class TestIntegrationsView(TestCase):
     def test_without_a_key_the_select_waits_for_one(self):
         response = self.client.get(self.url)
         self.list_models.assert_not_called()
-        self.assertContains(response, '<select name="model" class="form-control" id="jev-model">', html=False)
+        self.assertContains(response, '<select name="model" class="form-control" id="jev-model"', html=False)
         self.assertContains(response, '<option value="jev-1.13.0" selected>jev-1.13.0</option>', html=True)
         self.assertContains(response, "Paste the API key to load the models Jev lists for it.")
         self.assertContains(response, reverse("settings:integration_models"))

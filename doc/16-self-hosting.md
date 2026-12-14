@@ -1,6 +1,7 @@
 # 16 — Self-hosting
 
-A Parsifal instance is **one process and one directory**: Django served by
+A Parsifal instance is **one process and one directory**, on Docker, natively
+or on Fly.io: Django served by
 gunicorn (static files through WhiteNoise) and a data directory holding the
 SQLite database, the studies' PDFs and backups. No PostgreSQL, Redis, nginx or
 workers are required. The PDFs may go to an S3-compatible bucket instead
@@ -46,26 +47,129 @@ plain HTTP for a trusted network.
 
 ### E-mail
 
-Without `EMAIL_HOST`, password-reset and invite e-mails are written to the
-container log (`docker compose logs parsifal`), where the administrator can
-copy the links. For real delivery set `EMAIL_HOST`, `EMAIL_PORT`,
-`EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`,
-`DEFAULT_FROM_EMAIL`.
+There is no SMTP. The only e-mail Parsifal writes is the password reset
+(*Forgot your password?* on the login page), and it goes to the log
+(`docker compose logs parsifal`, `journalctl -u parsifal`, `fly logs`), where
+the administrator copies the link. The administrator can also change any
+password at `/admin/` or with `manage.py changepassword <user>`.
 
-## Option B — plain Python
+## Option B — native (no Docker)
+
+The same start-up as the container (`bin/entrypoint.sh serve`: backup when
+migrations wait, migrate, default sources, gunicorn), run by systemd. Needs
+Python ≥ 3.12 and git.
 
 ```bash
-python3.10 -m venv .venv && source .venv/bin/activate
-pip install -r requirements/production.txt
-export DJANGO_SETTINGS_MODULE=parsifal.settings.production
-export SECRET_KEY=... ALLOWED_HOSTS=localhost,parsifal.example.org PARSIFAL_DATA_DIR=/var/lib/parsifal
-python manage.py collectstatic --noinput
-python manage.py init --username alice --email you@example.org --token cli
-gunicorn parsifal.wsgi:application --bind 0.0.0.0:8000 --workers 2
+sudo useradd --system --home /opt/parsifal --shell /usr/sbin/nologin parsifal
+sudo mkdir -p /opt/parsifal /var/lib/parsifal && sudo chown parsifal: /opt/parsifal /var/lib/parsifal
+sudo -u parsifal git clone https://github.com/hjunior29/parsifal-ai.git /opt/parsifal/app
+sudo -u parsifal python3 -m venv /opt/parsifal/venv
+sudo -u parsifal /opt/parsifal/venv/bin/pip install -r /opt/parsifal/app/requirements/production.txt
+
+sudo -u parsifal cp /opt/parsifal/app/.env.example /opt/parsifal/app/.env
+sudo -u parsifal chmod 600 /opt/parsifal/app/.env
+#   edit .env: SECRET_KEY, DEBUG=False, ALLOWED_HOSTS (and the HTTPS lines below)
+
+cd /opt/parsifal/app && sudo -u parsifal env DJANGO_SETTINGS_MODULE=parsifal.settings.production \
+  PARSIFAL_DATA_DIR=/var/lib/parsifal /opt/parsifal/venv/bin/python manage.py \
+  init --username alice --email you@example.org --token "my laptop"
+
+sudo cp deploy/systemd/parsifal.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now parsifal
+journalctl -u parsifal -f                      # logs (and the password-reset e-mails)
 ```
 
-Run it under systemd or supervisor; the upstream `etc/` and `bin/` examples
-still show the nginx + supervisor layout if you prefer a front web server.
+The unit (`deploy/systemd/parsifal.service`) binds gunicorn to `127.0.0.1:8000`
+for a reverse proxy on the same machine, sets `PARSIFAL_COLLECTSTATIC=True` so
+static files are collected on every start, and lets the service write only to
+`/var/lib/parsifal`. Change the paths in it if you install elsewhere. Run other
+management commands the same way as `init` above (`backup`, `restore`,
+`create_api_token`).
+
+## Option C — Fly.io (no server of your own)
+
+[`deploy/fly.toml`](../deploy/fly.toml) runs the released image on one small
+machine, with the database and the PDFs on a volume and HTTPS at
+`https://<app>.fly.dev`. The machine **stops after a few minutes without
+requests** and the next request starts it again in a few seconds, so mostly
+the volume is billed. Nothing is built on Fly: GitHub Actions builds the image
+(`ghcr.io/hjunior29/parsifal-ai`) when a version is tagged.
+
+With [`flyctl`](https://fly.io/docs/flyctl/install/) installed and logged in
+(`fly auth login`), from this repository:
+
+```bash
+make fly-setup FLY_APP=meu-parsifal              # app, 1 GB volume in gru, SECRET_KEY, first deploy
+make fly-init  FLY_APP=meu-parsifal USERNAME=alice   # administrator (password printed) + CLI token
+```
+
+- `https://<app>.fly.dev` works with no configuration (the settings read
+  `FLY_APP_NAME`). For a custom domain: `fly certs add parsifal.example.org -a
+  <app>`, then `fly secrets set -a <app> ALLOWED_HOSTS=parsifal.example.org
+  CSRF_TRUSTED_ORIGINS=https://parsifal.example.org`.
+- One machine only (`--ha=false`): SQLite lives on one volume.
+- Backups: Fly keeps daily snapshots of the volume (`snapshot_retention`, 5
+  days); `make fly-backup FLY_APP=...` downloads a full backup to `./backups/`.
+- The password-reset links show up in `make fly-logs FLY_APP=...`.
+- Any management command: `make fly-manage FLY_APP=... CMD="changepassword alice"`.
+- The commands that need the machine (`fly-init`, `fly-manage`, `fly-backup`,
+  `fly-ssh`) start it first if it is stopped.
+
+## Updating
+
+Every update replaces only the application: the database and the PDFs stay in
+the data directory, and **on start the instance backs up the database and runs
+the waiting migrations** by itself (`bin/entrypoint.sh serve`, in all three
+options). So an update is one command, and it never needs a separate migrate.
+
+**1. Publish a version** (from `main`, everything pushed):
+
+```bash
+make release VERSION=3.0.1      # tags v3.0.1 and pushes it
+```
+
+GitHub Actions (`.github/workflows/release.yml`) runs the tests, builds the
+image, boots it once (init, serve, `/health`, the API) and only then pushes it
+as `3.0.1`, `3.0` and `latest`, and opens a GitHub Release.
+
+**2. Update the instance:**
+
+```bash
+make fly-update FLY_APP=meu-parsifal              # Fly.io: newest image (TAG=3.0.0 for an older one)
+make docker-update                                # Docker: docker compose pull && up -d
+git pull && pip install -r requirements/production.txt && sudo systemctl restart parsifal   # native
+```
+
+To skip step 2 on Fly.io, let the release deploy it: in the repository's
+*Settings → Secrets and variables → Actions*, add the variable `FLY_APPS`
+(app names separated by spaces) and the secret `FLY_API_TOKEN`
+(`fly tokens create deploy -a meu-parsifal`, or an organization token for
+several apps). From then on `make release` publishes **and** updates.
+
+Day-to-day on Fly.io (`make help` lists them):
+
+| Command | What it does |
+|---------|--------------|
+| `make fly-update` | deploy the newest image: backup, migrations, restart |
+| `make fly-migrate` | run waiting migrations now |
+| `make fly-restart` | restart the machine |
+| `make fly-stop` / `make fly-start` | turn it off now / on now |
+| `make fly-status` / `make fly-logs` | state and running version / logs |
+
+**Going back:** `make fly-update FLY_APP=... TAG=<previous>` (Docker:
+`PARSIFAL_TAG=<previous> docker compose up -d`), then restore the backup the
+update took (`/data/backups/`): a database migrated by the newer version may
+not suit the older one.
+
+## Reverse proxy and HTTPS
+
+Both options listen on port 8000. Ready-made examples, for either option:
+
+- `deploy/Caddyfile` — Caddy, certificates obtained and renewed automatically.
+- `deploy/nginx.conf` — nginx with certbot certificates.
+
+With Docker behind a proxy on the same host, publish the port on loopback
+only: `PARSIFAL_BIND=127.0.0.1` in `.env`.
 
 ## Environment variables
 
@@ -81,8 +185,11 @@ still show the nginx + supervisor layout if you prefer a front web server.
 | `PARSIFAL_ALLOW_SIGNUP` | `False` | Open registration. |
 | `PARSIFAL_HTTPS` | `False` | Secure cookies, HSTS, SSL redirect (production settings). |
 | `CSRF_TRUSTED_ORIGINS` | empty | Needed when the public origin differs from the host Django sees. |
-| `EMAIL_*`, `DEFAULT_FROM_EMAIL` | console backend | SMTP delivery. |
-| `GUNICORN_WORKERS`, `GUNICORN_TIMEOUT`, `PORT` | `2`, `120`, `8000` | Container only. |
+| `GUNICORN_WORKERS`, `GUNICORN_TIMEOUT`, `BIND`, `PORT` | `2`, `120`, `0.0.0.0`, `8000` | `bin/entrypoint.sh serve` (Docker and systemd). |
+| `PARSIFAL_COLLECTSTATIC` | `False` (`True` in the systemd unit) | Collect static files on start (native installs). |
+| `PARSIFAL_BIND`, `PARSIFAL_PORT` | `0.0.0.0`, `8000` | Docker Compose: the host address and port published. |
+| `FLY_APP_NAME` | set by Fly.io | Adds `<app>.fly.dev` to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`. |
+| `PARSIFAL_VERSION` | the image's tag | The version shown in the footer; set by the Release workflow. |
 | `PARSIFAL_PDF_MAX_MB` | `50` | Largest PDF accepted per study, and largest file per manuscript version. |
 | `PARSIFAL_REVIEW_BACKUPS_KEEP` | `10` | Backups kept per review (Review settings → Backups). |
 | `PARSIFAL_BACKUP_KEEP` | `10` | Docker: instance backups kept when `serve` takes one before migrations. |
@@ -126,16 +233,6 @@ every file against the manifest, takes a backup of the current state first
 writes back the files that are missing (files are keyed by a random name and
 never change, so those present are kept). Stop other processes first. A backup
 from before (`.sqlite3`) still restores the database alone.
-
-## Upgrading
-
-```bash
-git pull
-docker compose build && docker compose up -d     # migrations run on start
-# or, plain Python: pip install -r requirements/production.txt && python manage.py migrate && collectstatic
-```
-
-Take a `backup` before upgrading; read `CHANGELOG.md` / `parsifal/newsfragments/`.
 
 ## Connecting agents
 

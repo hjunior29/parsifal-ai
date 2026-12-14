@@ -1,6 +1,6 @@
 name: Docker
 
-# Automatic runs are off while the fork is in active development; run it by hand from the Actions tab.
+# By hand from the Actions tab: the same smoke test runs in release.yml before an image is pushed.
 on:
   workflow_dispatch:
 

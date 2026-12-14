@@ -1,6 +1,13 @@
 # flake8: noqa
 
+from django.core.exceptions import ImproperlyConfigured
+
 from .base import *
+
+# The default key is public (it lives in the repository): anyone could forge sessions with it.
+SECRET_KEY = config("SECRET_KEY", default="")
+if SECRET_KEY in ("parsifal.settings.local", "change-me", ""):
+    raise ImproperlyConfigured("Set SECRET_KEY (e.g. in .env) before running with the production settings.")
 
 # ==============================================================================
 # SECURITY SETTINGS
@@ -22,26 +29,25 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 CSRF_TRUSTED_ORIGINS = config("CSRF_TRUSTED_ORIGINS", default="", cast=Csv())
 
+# On Fly.io (which sets FLY_APP_NAME on every machine) the app's own address, https://<app>.fly.dev, works
+# without configuration. A custom domain still goes in ALLOWED_HOSTS and CSRF_TRUSTED_ORIGINS.
+ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="127.0.0.1,localhost", cast=Csv())
+FLY_APP_NAME = config("FLY_APP_NAME", default="")
+if FLY_APP_NAME:
+    _fly_host = f"{FLY_APP_NAME}.fly.dev"
+    if "*" not in ALLOWED_HOSTS and _fly_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS = [*ALLOWED_HOSTS, _fly_host]
+    if f"https://{_fly_host}" not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS = [*CSRF_TRUSTED_ORIGINS, f"https://{_fly_host}"]
+
 
 # ==============================================================================
 # EMAIL SETTINGS
 # ==============================================================================
 
-# Without an SMTP host, e-mails (password reset) are written to the console/log so the instance still
-# works; the administrator can copy the links from the log.
-EMAIL_HOST = config("EMAIL_HOST", default="")
-EMAIL_PORT = config("EMAIL_PORT", default=587, cast=int)
-EMAIL_HOST_USER = config("EMAIL_HOST_USER", default="")
-EMAIL_HOST_PASSWORD = config("EMAIL_HOST_PASSWORD", default="")
-EMAIL_USE_TLS = config("EMAIL_USE_TLS", default=True, cast=bool)
-EMAIL_BACKEND = config(
-    "EMAIL_BACKEND",
-    default=(
-        "django.core.mail.backends.smtp.EmailBackend"
-        if EMAIL_HOST
-        else "django.core.mail.backends.console.EmailBackend"
-    ),
-)
-DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="Parsifal <noreply@localhost>")
-SERVER_EMAIL = config("SERVER_EMAIL", default=DEFAULT_FROM_EMAIL)
+# No SMTP: the only e-mail is the password reset ("Forgot your password?"), and it is written to the log
+# (docker compose logs, journalctl, fly logs), where the administrator copies the link.
+EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+DEFAULT_FROM_EMAIL = "Parsifal <noreply@localhost>"
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
 EMAIL_SUBJECT_PREFIX = "[Parsifal] "
