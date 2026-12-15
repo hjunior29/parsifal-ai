@@ -19,12 +19,20 @@
       <li role="presentation">
         <a href="#tab-comments" aria-controls="tab-comments" role="tab" data-toggle="tab">Comments</a>
       </li>
-      {% comment %}<li role="presentation">
-        <a href="#tab-files" aria-controls="tab-files" role="tab" data-toggle="tab">Files</a>
-      </li>{% endcomment %}
-      {% if article.url %}
+      {% if decisions is not None %}
+      <li role="presentation">
+        <a href="#tab-reviewers" aria-controls="tab-reviewers" role="tab" data-toggle="tab">Reviewers{% if decisions %} <span class="badge">{{ decisions|length }}</span>{% endif %}</a>
+      </li>
+      {% endif %}
+      {% if article.pk %}
+      <li role="presentation">
+        <a href="#tab-full-text" aria-controls="tab-full-text" role="tab" data-toggle="tab">Full text{% if article.pdf %} <span class="glyphicon glyphicon-file" title="Has a PDF"></span>{% endif %}</a>
+      </li>
+      {% endif %}
+      {% with external_url=article.external_url %}
+      {% if external_url %}
         <li class="pull-right">
-          <a href="{{ article.url|default_if_none:'' }}" target="_blank" role="tab" title="Change the URL via Article URL">
+          <a href="{{ external_url }}" target="_blank" rel="noopener" role="tab" title="{% if external_url == article.url %}Change the URL via Article URL{% else %}Opens the DOI at doi.org (the study has no URL; fill Article URL to link elsewhere){% endif %}">
             <small>
               <span class="glyphicon glyphicon-new-window"></span>
               External Link
@@ -32,9 +40,32 @@
           </a>
         </li>
       {% endif %}
+      {% endwith %}
+      {% if access_url %}
+        {# Through the user's library proxy (Settings → Library access): the sign-in stays in the browser. #}
+        <li class="pull-right">
+          <a href="{{ access_url }}" target="_blank" rel="noopener" role="tab" class="js-access-link" title="{% if article.doi_url %}Opens the DOI{% else %}Opens the study's URL{% endif %} through your institution's access (Settings → Library access). Not signed in? You are asked to sign in first.">
+            <small>
+              <span class="glyphicon glyphicon-lock"></span>
+              {{ access_label }}
+            </small>
+          </a>
+        </li>
+      {% endif %}
+      {% if article.pk %}
+        {# The changes to the study (the History, kept to it), in another tab: the window stays as it is. #}
+        <li class="pull-right">
+          <a href="{% url 'review_history' review.author.username review.name %}?study={{ article.pk }}" target="_blank" rel="noopener" title="The changes to this study (who made them, when)">
+            <small><span class="glyphicon glyphicon-time"></span> History</small>
+          </a>
+        </li>
+      {% endif %}
     </ul>
     <div class="tab-content">
       <div role="tabpanel" class="tab-pane active" id="tab-details">
+          {% if article.snowball_collection %}
+            <p class="small text-muted">Found by {% include "conducting/partial_snowball_origin.html" %}.</p>
+          {% endif %}
           <div class="row">
             <div class="col-md-6">
               <div class="form-group">
@@ -51,14 +82,14 @@
                 <label class="control-label">Selection Criteria</label>
                 <select name="selection_criteria" class="form-control">
                   <option value="">Select...</option>
-                  <optgroup label="Inclusion Criterias">
-                    {% for criteria in review.get_inclusion_criterias %}
-                      <option value="{{ criteria.id }}"{% if article.selection_criteria == criteria %} selected{% endif %}>{{ criteria.description }}</option>
+                  <optgroup label="Inclusion Criteria">
+                    {% for criteria in inclusion_criteria %}
+                      <option value="{{ criteria.id }}"{% if article.selection_criteria_id == criteria.id %} selected{% endif %}>{{ criteria.code }} {{ criteria.description }}</option>
                     {% endfor %}
                   </optgroup>
-                  <optgroup label="Exclusion Criterias">
-                    {% for criteria in review.get_exclusion_criterias %}
-                      <option value="{{ criteria.id }}"{% if article.selection_criteria == criteria %} selected{% endif %}>{{ criteria.description }}</option>
+                  <optgroup label="Exclusion Criteria">
+                    {% for criteria in exclusion_criteria %}
+                      <option value="{{ criteria.id }}"{% if article.selection_criteria_id == criteria.id %} selected{% endif %}>{{ criteria.code }} {{ criteria.description }}</option>
                     {% endfor %}
                   </optgroup>
                 </select>
@@ -71,8 +102,17 @@
         </div>
         <div class="form-group">
           <label class="control-label">Abstract</label>
-          <textarea name="abstract" id="abstract" rows="5" class="form-control">{{ article.abstract }}</textarea>
+          {% if round == "title" %}
+            {# The title round reads the titles only (Cartaxo et al. 2020 §4.2.2): the abstract stays a click away. #}
+            <p><a href="#abstract-wrapper" data-toggle="collapse" aria-expanded="false" class="small">Show the abstract (the title round reads the titles only)</a></p>
+            <div class="collapse" id="abstract-wrapper">
+              <textarea name="abstract" id="abstract" rows="5" class="form-control">{{ article.abstract }}</textarea>
+            </div>
+          {% else %}
+            <textarea name="abstract" id="abstract" rows="5" class="form-control">{{ article.abstract }}</textarea>
+          {% endif %}
         </div>
+        {% if round %}<input type="hidden" name="round" value="{{ round }}">{% endif %}
         <div class="form-group">
           <label class="control-label">Year</label>
           <input type="text" class="form-control" name="year" id="year" value="{{ article.year|default_if_none:'' }}">
@@ -145,9 +185,20 @@
           <textarea name="comments" class="form-control" id="comments" rows="5">{{ article.comments|default_if_none:'' }}</textarea>
         </div>
       </div>
-      {% comment %}<div role="tabpanel" class="tab-pane" id="tab-files">
-        {% include 'conducting/partial_article_files.html' %}
-      </div>{% endcomment %}
+      {% if article.pk %}
+      <div role="tabpanel" class="tab-pane" id="tab-full-text">
+        {% include 'conducting/partial_conducting_article_pdf.html' %}
+      </div>
+      {% endif %}
     </div>
   </div>
 </form>
+{% if article.pk %}
+{# The star goes to the window's title, away from the study's fields (it is not a status). #}
+<div class="hide" id="article-star-source">{% include "conducting/partial_conducting_article_star.html" %}</div>
+{% endif %}
+{% if decisions is not None %}
+<div class="hide" id="tab-reviewers-source">
+  {% include 'conducting/partial_conducting_article_decisions.html' %}
+</div>
+{% endif %}

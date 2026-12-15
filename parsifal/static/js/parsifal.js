@@ -154,10 +154,56 @@
       $("#modal-alert").modal("show");
     },
 
-    /* Apps */
+    /* Google Charts options for the page's theme: in the dark theme, a transparent background and light text and
+       lines (the colors of the series stay). The text has one size: left to Google Charts, it grows with the chart's
+       height, and a field with many options got bigger text than the charts around it. */
+    chartOptions: function (options) {
+      options = $.extend({fontSize: 14}, options);
+      if (!document.documentElement.classList.contains("theme-dark")) {
+        return options;
+      }
+      var text = {color: "#d5d8dc"};
+      var axis = {textStyle: text, titleTextStyle: text, gridlines: {color: "#3a3f44"}, minorGridlines: {color: "#2d3135"}, baselineColor: "#5a6066"};
+      var dark = {
+        backgroundColor: "transparent",
+        titleTextStyle: text,
+        hAxis: axis,
+        vAxis: axis,
+        annotations: {textStyle: text},
+        pieSliceBorderColor: "#1e2124",
+        chartArea: {backgroundColor: "transparent"}
+      };
+      if (typeof options.legend !== "string") {
+        dark.legend = {textStyle: text};
+      }
+      return $.extend(true, {}, options, dark);
+    },
 
-    activities: function () {
+    /* Short, readable text for a failed AJAX call: plain-text responses (our 400s) are shown as they are, HTML
+       error pages are reduced to the status line. */
+    requestError: function (xhr) {
+      var text = xhr.responseText || "";
+      if (text && text.indexOf("<") !== 0) {
+        return text;
+      }
+      return "Request failed" + (xhr.status ? " (" + xhr.status + " " + xhr.statusText + ")" : "") + ".";
+    },
 
+    /* Copy text to the clipboard: a promise, resolved once copied. Browsers refuse the clipboard API outside a secure
+       context (a server reached over plain http) or without permission; the text is then copied the older way,
+       selected in a hidden box put in ``container`` (the open modal, where the focus is kept; the page otherwise). */
+    copyText: function (text, container) {
+      function bySelecting() {
+        var $area = $("<textarea>").val(text).css({position: "fixed", top: 0, left: 0, opacity: 0});
+        $area.appendTo(container || document.body);
+        $area[0].select();
+        var copied = false;
+        try { copied = document.execCommand("copy"); } catch (error) { copied = false; }
+        $area.remove();
+        return copied ? Promise.resolve() : Promise.reject();
+      }
+      if (!navigator.clipboard) { return bySelecting(); }
+      return navigator.clipboard.writeText(text).catch(bySelecting);
     },
 
     /* Helper functions */
@@ -209,3 +255,27 @@ $.fn.loading = function () {
 $.fn.stopLoading = function () {
   $(this).removeClass("loading-state");
 };
+
+/* The codes of a list of the protocol (RQ1, RQ1.1, IC2, QA3, EX1…) follow its rows, as the server gives them
+   (services/codes.py): once a row moves, comes or goes, they are given again from the order. The list (``tbody``)
+   says its prefix (data-code-prefix); each row with a code has data-code-id, a sub-question data-parent-id, and its
+   code in .js-code. No leading zero: EC1…EC11. */
+function renumberCodes(tbody) {
+  var prefix = $(tbody).attr("data-code-prefix");
+  var rows = $(tbody).children("tr[data-code-id]");
+  var children = {};
+  rows.each(function () {
+    var parent = $(this).attr("data-parent-id") || "";
+    (children[parent] = children[parent] || []).push(this);
+  });
+  function walk(parent, base) {
+    var siblings = children[parent] || [];
+    $.each(siblings, function (index, row) {
+      var number = index + 1;
+      var code = parent ? base + "." + number : base + number;
+      $(row).find(".js-code").first().text(code);
+      walk($(row).attr("data-code-id"), code);
+    });
+  }
+  walk("", prefix);
+}

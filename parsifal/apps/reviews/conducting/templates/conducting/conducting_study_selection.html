@@ -3,17 +3,50 @@
 {% load compress static %}
 
 {% block stylesheet %}
-  {% compress css %}
-    <link href="{% static 'css/fileupload/jquery.fileupload.css' %}" rel="stylesheet">
-  {% endcompress %}
+  <style>
+    #modal-ai-screening .modal-body { max-height: 65vh; overflow-y: auto; }
+    #modal-ai-screening .ai-criteria li { margin-bottom: 4px; }
+    #modal-ai-screening .ai-log li { padding: 2px 0; border-bottom: 1px solid #eee; }
+    #modal-ai-screening details summary { cursor: pointer; margin-bottom: 6px; }
+    #modal-ai-screening .ai-template { font-family: Menlo, Consolas, monospace; font-size: 12px; }
+    #modal-ai-screening .ai-template-actions { margin: 6px 0; }
+    #modal-ai-screening .ai-placeholders li { margin-bottom: 2px; }
+    #modal-ai-screening .ai-thresholds li { padding-left: 0; text-indent: 0; display: flex; align-items: baseline; gap: 8px; }
+    #modal-ai-screening .ai-thresholds input[type=number] { width: 80px; flex: none; }
+    /* A criterion's checkbox, with the description wrapping clear of it. */
+    #modal-ai-screening .ai-criterion { font-weight: normal; margin: 0; display: block; padding-left: 20px; }
+    #modal-ai-screening .ai-criterion input[type=checkbox] { float: left; margin: 3px 0 0 -20px; }
+    #modal-ai-screening .ai-preview { max-height: 360px; overflow: auto; font-size: 11px; white-space: pre-wrap; }
+    .studies-search .input-group { width: 380px; }
+    @media (max-width: 767px) {
+      .studies-search { float: none !important; margin-bottom: 10px; }
+      .studies-search .input-group { width: 100%; }
+    }
+    #modal-agreement .js-open-article { cursor: pointer; }
+    #modal-ai-runs .modal-body { max-height: 70vh; overflow-y: auto; }
+    #modal-ai-runs .ai-runs td { vertical-align: top; }
+    #modal-ai-runs .ai-run-facts dt { width: 110px; }
+    #modal-ai-runs .ai-run-facts dd { margin-left: 125px; }
+    #modal-ai-runs .ai-run-template { max-height: 300px; overflow: auto; font-size: 11px; white-space: pre-wrap; }
+    #modal-ai-runs details summary { cursor: pointer; margin-bottom: 6px; display: list-item; }
+    .js-star { color: #c8c8c8; text-decoration: none; }
+    .js-star:hover, .js-star:focus { color: #f0ad4e; text-decoration: none; }
+    .js-star.starred { color: #f0ad4e; }
+    .source-articles th.star-header { cursor: pointer; color: #999; }
+    #modal-columns .study-columns .list-group-item { padding: 6px 10px; }
+    #modal-columns .study-columns label { font-weight: normal; margin: 0; }
+    .js-starred-filter.active, .js-starred-filter.active:focus { background-color: #fcf8e3; border-color: #f0ad4e; }
+    .js-starred-filter.active .glyphicon { color: #f0ad4e; }
+    #modal-article .article-modal-star .js-star { font-size: 16px; margin-right: 2px; }
+  </style>
 {% endblock stylesheet %}
 
 {% block javascript %}
   {% compress js %}
-    <script src="{% static 'js/fileupload/jquery.ui.widget.js' %}"></script>
-    <script src="{% static 'js/fileupload/jquery.iframe-transport.js' %}"></script>
-    <script src="{% static 'js/fileupload/jquery.fileupload.js' %}"></script>
-    <script src="{% static 'js/conducting_study_selection.js' %}"></script>
+    <script src="{% static 'js/conducting_full_text.js' %}"></script>
+    <script src="{% static 'js/conducting_study_selection.js' %}?v=3"></script>
+    <script src="{% static 'js/conducting_ai_screening.js' %}?v=3"></script>
+    <script src="{% static 'js/conducting_ai_runs.js' %}"></script>
   {% endcompress %}
 {% endblock javascript %}
 
@@ -59,7 +92,7 @@
       <div class="modal-content">
         <div class="modal-header">
           <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-          <h4 class="modal-title">Article Details <small>(<span class="current-article"></span>/<span class="total-articles"></span>)</small></h4>
+          <h4 class="modal-title"><span class="article-modal-star"></span> Article Details <small>(<span class="current-article"></span>/<span class="total-articles"></span>)</small></h4>
         </div>
         <div class="modal-body" style="overflow-y: scroll;">
 
@@ -72,6 +105,9 @@
               </label>
             </div>
           </div>
+          <button type="button" class="btn btn-default" id="btn-back-to-agreement" style="display: none;">
+            <span class="glyphicon glyphicon-arrow-left"></span> Back to agreement
+          </button>
           <button type="button" class="btn btn-primary" id="btn-previous">Previous</button>
           <button type="button" class="btn btn-primary" id="btn-next">Next</button>
           <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
@@ -81,7 +117,77 @@
     </div>
   </div>
 
+  <div class="modal fade" id="modal-ai-screening" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content"></div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="modal-ai-runs">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content"></div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="modal-agreement">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+          <h4 class="modal-title">Reviewer agreement</h4>
+        </div>
+        <div class="modal-body" style="overflow-y: auto;"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="modal-columns" tabindex="-1" role="dialog" aria-labelledby="modal-columns-title">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-content">
+        <div class="modal-header">
+          <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+          <h4 class="modal-title" id="modal-columns-title">Columns <small>of the study list</small></h4>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted">
+            Check the columns to show and put them in order with the arrows (the top one goes first). Saved for you, in
+            every review.
+          </p>
+          <ul class="list-group study-columns js-study-columns">
+            {% for column in column_choices %}
+              <li class="list-group-item" data-key="{{ column.key }}">
+                <label><input type="checkbox"{% if column.shown %} checked{% endif %}> {{ column.label }}</label>
+                <span class="pull-right">
+                  <button type="button" class="btn btn-default btn-xs js-column-move" data-step="-1" aria-label="Move {{ column.label }} up"><span class="glyphicon glyphicon-chevron-up"></span></button>
+                  <button type="button" class="btn btn-default btn-xs js-column-move" data-step="1" aria-label="Move {{ column.label }} down"><span class="glyphicon glyphicon-chevron-down"></span></button>
+                </span>
+              </li>
+            {% endfor %}
+          </ul>
+          <div class="alert alert-danger small js-columns-error" style="display: none;"></div>
+          {{ column_default|json_script:"study-columns-default" }}
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-link pull-left js-columns-default">Restore default</button>
+          <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-primary js-columns-save">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   {% if finished_all_steps %}
+    <p class="text-right">
+      <button type="button" class="btn btn-default btn-sm" id="btn-ai-runs" title="The Exclude, Include and Screen with AI runs: details, run again, undo">
+        <span class="glyphicon glyphicon-list-alt"></span> AI runs
+      </button>
+      <button type="button" class="btn btn-default btn-sm" id="btn-agreement" title="Compare independent decisions of the reviewers (people or agents) and consolidate them">
+        <span class="glyphicon glyphicon-user"></span> Reviewer agreement
+      </button>
+    </p>
     <ul class="nav nav-tabs" id="source-tab">
       <li>
         <a href="#" source-id="None">All Sources</a>

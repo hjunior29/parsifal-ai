@@ -1,0 +1,120 @@
+{% comment %}Body of the "Reviewer agreement" modal (agreement view; re-rendered after consolidate).{% endcomment %}
+<div id="agreement-panel" data-stage="{{ stage }}">
+  {% csrf_token %}
+  <input type="hidden" name="review-id" value="{{ review.id }}">
+
+  {% if result %}
+    <div class="alert alert-success">
+      Consolidated with rule <strong>{{ rule_label }}</strong> at stage <strong>{{ stage_label }}</strong>:
+      the rule decided {{ result.resolved }} article(s), {{ result.changed }} of them changed status (the others already had it);
+      {{ result.unresolved }} could not be decided and kept their status. The decisions are kept, so the disagreements below
+      stay listed with the status each article has now. The study list will refresh when you close this window.
+    </div>
+  {% endif %}
+
+  <form class="form-inline" id="agreement-filters">
+    <div class="form-group">
+      <label>Stage</label>
+      <select name="stage" class="form-control input-sm" id="agreement-stage">
+        {% for value, label in stages %}
+          <option value="{{ value }}"{% if value == stage %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% if reviewers|length >= 2 %}
+      {# Two reviewers at a time: Cohen's kappa compares a pair. #}
+      <div class="form-group agreement-pair">
+        <label for="agreement-user-a">Compare</label>
+        <select name="user-a" class="form-control input-sm" id="agreement-user-a">
+          {% for user in reviewers %}
+            <option value="{{ user.pk }}"{% if user == user_a %} selected{% endif %}>{{ user.username }}</option>
+          {% endfor %}
+        </select>
+        <label for="agreement-user-b">with</label>
+        <select name="user-b" class="form-control input-sm" id="agreement-user-b">
+          {% for user in reviewers %}
+            <option value="{{ user.pk }}"{% if user == user_b %} selected{% endif %}>{{ user.username }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    {% endif %}
+  </form>
+
+  <h4>Decisions per reviewer</h4>
+  {% if summary %}
+    <ul>
+      {% for row in summary %}
+        <li><strong>{{ row.stage_label }}</strong>: {{ row.articles }} article(s) decided —
+          {% for name, count in row.reviewers.items %}{{ name }} ({{ count }}){% if not forloop.last %}, {% endif %}{% endfor %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="text-muted">No independent decisions yet. Reviewers (people or agents with their own account) record them in the <em>Reviewers</em> tab of each article.</p>
+  {% endif %}
+
+  <h4>Agreement</h4>
+  {% if agreement %}
+    <table class="table table-condensed">
+      <tr><th>Reviewers</th><td>{{ agreement.user_a }} × {{ agreement.user_b }}</td></tr>
+      <tr><th>Articles decided by both</th><td>{{ agreement.compared }}</td></tr>
+      <tr><th>Agreed</th><td>{{ agreement.agreed }}{% if agreement.percent_agreement is not None %} ({{ agreement.percent_agreement|floatformat:2 }})
+        {% endif %}</td></tr>
+      <tr><th>Cohen's kappa</th><td>{% if agreement.kappa is not None %}{{ agreement.kappa|floatformat:3 }} — {{ agreement.interpretation }}{% else %}—{% endif %}</td></tr>
+    </table>
+  {% else %}
+    <p class="text-muted">{{ agreement_error|default:"At least two reviewers must record decisions at this stage to compute agreement." }}</p>
+  {% endif %}
+
+  <h4>Disagreements <small>({{ disagreements|length }})</small></h4>
+  {% if disagreements %}
+    <p class="help-block">
+      Where {{ user_a.username }} and {{ user_b.username }} decided differently.
+      Consolidating does not remove a disagreement: it sets the article's status and keeps every decision.
+      <em>Status now</em> shows where each one stands.
+      Click an article to open its details (the decisions are on its <em>Reviewers</em> tab); <em>Back to agreement</em> brings you here again.
+    </p>
+    <p class="agreement-status-set-by">
+      Status now set by:
+      {% for name, count in status_set_by %}<strong>{{ name }}</strong> ({{ count }}){% if not forloop.last %}, {% endif %}{% endfor %}
+    </p>
+    <table class="table table-condensed table-hover">
+      <thead><tr><th>Article</th><th>Decisions</th><th>Status now</th></tr></thead>
+      <tbody>
+        {% for row in disagreements %}
+          <tr class="js-open-article" data-article-id="{{ row.article.pk }}" title="Open the article">
+            <td><a href="#">{{ row.article.title|default:row.article.bibtex_key }}</a></td>
+            <td>
+              {% for decision in row.decisions %}
+                <span class="label {% if decision.status == 'A' %}label-success{% elif decision.status == 'R' %}label-danger{% else %}label-default{% endif %}" title="{{ decision.comments }}">{{ decision.user.username }}: {{ decision.get_status_display }}</span>
+              {% endfor %}
+            </td>
+            <td class="text-nowrap" title="Who last updated the study: a consolidation, an AI run or an edit">
+              {{ row.article.get_status_html|safe }}
+              {% if row.article.updated_by %}<small class="text-muted">by {{ row.article.updated_by.username }}</small>{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="text-muted">None at this stage.</p>
+  {% endif %}
+
+  <h4>Consolidate</h4>
+  <form class="form-inline" id="consolidate-form">
+    <div class="form-group">
+      <label>Rule</label>
+      <select name="rule" class="form-control input-sm">
+        {% for value, label in rules %}
+          <option value="{{ value }}"{% if value == selected_rule %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="button" class="btn btn-success btn-sm" id="btn-consolidate"{% if not user_a %} disabled{% endif %}>Set article status from decisions</button>
+    <p class="help-block">
+      Applies to the selected stage{% if user_a %} and to the decisions of <strong>{{ user_a.username }}</strong> and
+      <strong>{{ user_b.username }}</strong>{% endif %}. Articles the rule cannot decide keep their current status.
+    </p>
+  </form>
+</div>

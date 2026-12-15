@@ -48,7 +48,7 @@
           </li>
           {% for author in review.co_authors.all %}
             <li  class="list-group-item" data-user-id="{{ author.id }}">
-              <a href="{% url 'reviews' author.username %}">{{ author.profile.get_screen_name }}</a>
+              {{ author.profile.get_screen_name }}
               {% if user.id == review.author.id %}
                 <a href="javascript:void(0);" class="js-remove-author text-danger pull-right">
                   <span class="glyphicon glyphicon-remove"></span>
@@ -65,7 +65,7 @@
         </ul>
         {% if user.id == review.author.id %}
           <div class="panel-footer">
-            <a href="{% url "invites:manage_access" review.author.username review.name %}" class="btn btn-primary">
+            <a href="{% url "manage_access" review.author.username review.name %}" class="btn btn-primary">
               <span class="glyphicon glyphicon-plus"></span>
               {% trans "Add author" %}
             </a>

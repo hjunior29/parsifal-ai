@@ -32,68 +32,62 @@ Performing a systematic literature review is a labor-intensive task that require
 
 The project is currently running on the following versions:
 
-* Python 3.9
-* Django 4.1
-* PostgreSQL 12
+* Python 3.12+
+* Django 5.2
+* SQLite
 * Bootstrap 3.4
 * jQuery 3.6
+
+## Running with Docker
+
+```bash
+cp .env.example .env            # set a real SECRET_KEY
+docker compose build
+docker compose run --rm parsifal init --username alice --email you@example.org --token "my laptop"
+docker compose up -d            # http://localhost:8000 — data lives in ./data
+```
+
+Also natively (systemd) or on [Fly.io](https://fly.io) with no server of your own:
+
+```bash
+make fly-setup FLY_APP=meu-parsifal && make fly-init FLY_APP=meu-parsifal USERNAME=alice
+make release VERSION=3.0.1 && make fly-update FLY_APP=meu-parsifal   # publish a version, update the instance
+```
+
+See [doc/16-self-hosting.md](doc/16-self-hosting.md) for HTTPS, backups and updates.
 
 ## Running Locally
 
 To run the project locally first you need to clone the repository:
 
 ```bash
-git clone https://github.com/vitorfs/parsifal.git
+git clone https://github.com/hjunior29/parsifal-ai.git
+cd parsifal-ai
 ```
 
-Create a virtualenv:
+Create a virtualenv with Python 3.12 or newer and install the development requirements:
 
 ```bash
-python3 -m venv venv
-```
-
-Active virtualenv:
-
-```bash
-source venv/bin/activate
-```
-
-Install the development requirements:
-
-```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements/local.txt
 ```
 
-Now you should either setup a local PostgreSQL database or use SQLite.
-
-Create a `.env` file in the project root (you can create one by making a copy of the `.env.example`):
+Optionally create a `.env` file from the template (all values have local defaults):
 
 ```bash
 cp .env.example .env
 ```
 
-Now add the `DATABASE_URL` with the connection string pointing to your local database:
+Parsifal uses SQLite. By default the database, uploaded files and collected static files live in `./data/`
+(override with `PARSIFAL_DATA_DIR`, or point `DATABASE_URL` to another SQLite file).
+
+Run the migrations, load the default digital libraries and create your user:
 
 ```bash
-DATABASE_URL=postgres://richardwagner:holygrail@localhost:5432/parsifal
-```
-
-Or for SQLite:
-
-```bash
-DATABASE_URL=sqlite:////tmp/parsifal.sqlite3
-```
-
-Or if you want to place it elsewhere:
-
-```bash
-DATABASE_URL=sqlite:////Users/vitor/dev/parsifal/parsifal.sqlite3
-```
-
-Now run the migrations:
-
-```bbash
 python manage.py migrate
+python manage.py loaddata source_initial_data
+python manage.py createsuperuser
 ```
 
 Run the local server:
@@ -102,11 +96,40 @@ Run the local server:
 python manage.py runserver
 ```
 
-Create super user:
+Or bootstrap everything in one step (migrations, default sources, administrator and an API token):
 
 ```bash
-python manage.py createsuperuser
+python manage.py init --username alice --email you@example.com --token "my laptop"
 ```
+
+Run the test suite and linters:
+
+```bash
+tox
+```
+
+## API, CLI and agents
+
+Every operation of a review is available through a JSON API at `/api/v1/` (interactive docs at
+`/api/v1/docs`). Create a personal token under *Settings → API tokens* and call the API with
+`Authorization: Bearer <token>`.
+
+The `parsifal` command-line client wraps the whole API for scripts and AI coding agents:
+
+```bash
+pip install -e clients/parsifal-cli
+export PARSIFAL_URL=http://localhost:8000 PARSIFAL_TOKEN=pfl_...
+parsifal review overview --review admin/my-review
+parsifal docs    # the review workflow, command by command
+
+# MCP server for Claude Code, Codex and other agents (same operations as tools)
+pip install -e "clients/parsifal-cli[mcp]"
+claude mcp add parsifal -e PARSIFAL_URL=$PARSIFAL_URL -e PARSIFAL_TOKEN=$PARSIFAL_TOKEN -- parsifal-mcp
+```
+
+A running instance documents these features itself at `/docs/`. Developer documentation:
+[doc/14-api.md](doc/14-api.md), [doc/15-cli-and-mcp.md](doc/15-cli-and-mcp.md) and the rest of
+[doc/](doc/README.md).
 
 ## License
 

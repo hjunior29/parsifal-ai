@@ -10,38 +10,6 @@ function isScrolledIntoView(elem) {
 
 $(function () {
 
-  $("body").on("click", ".js-start-upload", function () {
-    $(this).siblings("input[type='file']").click();
-  });
-
-  $("body").on("change", "#id_article_file", function () {
-
-    var data = new FormData();
-    data.append("article_file", $(this)[0].files[0]);
-
-    $.ajax({
-      url: '/reviews/conducting/articles/upload/',
-      data: data,
-      cache: false,
-      contentType: false,
-      processData: false,
-      type: 'post',
-      beforeSend: function () {
-        $.parsifal.pageLoading();
-      },
-      success: function (data) {
-        $("#tab-files").html(data);
-      },
-      error: function () {
-
-      },
-      complete: function () {
-        $.parsifal.pageLoading();
-      }
-    });
-
-  });
-
   $(".source-tab-content").on("click", ".btn-add-manual", function () {
     var container = $("#modal-add-article .modal-body");
     var review_id = $("#review-id").val();
@@ -65,6 +33,81 @@ $(function () {
     $("#modal-add-article").modal('show');
   });
 
+  /* The study list of the open tab comes a page at a time: what "Show", the search and the star ask for, in the order
+     of the heading clicked, is sent to the server, which sends back that page of the list and its pager. */
+  function listState(changes) {
+    var content = $(".source-tab-content");
+    var list = content.find(".js-article-list");
+    return $.extend({
+      'review-id': $("#review-id").val(),
+      'source-id': list.attr("data-source-id"),
+      'status': content.find("input[name=filter]:checked").val() || "ALL",
+      'q': $.trim(content.find(".js-article-search").val() || ""),
+      'starred': content.find(".js-starred-filter").hasClass("active") ? "1" : "",
+      'round': currentRound(),
+      'round-state': currentRound() ? (content.find(".js-round-state").val() || "") : "",
+      'order': list.attr("data-order") || "",
+      'page': list.attr("data-page") || 1,
+      'part': 'list'
+    }, changes || {});
+  }
+
+  /* The screening round of the list (rapid reviews; "" every study): a status given in it is also the reviewer's
+     decision at that round. */
+  function currentRound() {
+    return $(".source-tab-content .js-round").val() || "";
+  }
+
+  var listRequest = null;
+
+  /* Loads the list again with ``changes`` (another page, size, order or filter); ``done`` runs once it is shown. */
+  function loadList(changes, done) {
+    var container = $(".source-tab-content .source-articles");
+    if (listRequest) { listRequest.abort(); }
+    listRequest = $.ajax({
+      url: '/reviews/conducting/source_articles/',
+      data: listState(changes),
+      type: 'get',
+      cache: false,
+      beforeSend: function () { container.addClass("list-reloading"); },
+      success: function (data) {
+        container.html(data);
+        updateSelectedArticlesCount();
+        if (done) { done(); }
+      },
+      error: function (xhr, status) {
+        if (status !== "abort") {
+          $.parsifal.alert("Could not load the studies", $.parsifal.requestError(xhr));
+        }
+      },
+      complete: function (xhr, status) {
+        if (status !== "abort") {
+          listRequest = null;
+          container.removeClass("list-reloading");
+        }
+      }
+    });
+  }
+
+  $(document).on("studies-changed", function () { loadList(); });  // e.g. an AI run undone
+
+  $(".source-tab-content").on("click", ".js-article-list th[data-order]", function () {
+    var key = $(this).attr("data-order");
+    var order = $(this).closest(".js-article-list").attr("data-order");
+    loadList({'order': order === key ? "-" + key : key, 'page': 1});
+  });
+
+  $(".source-tab-content").on("click", ".js-page", function (event) {
+    event.preventDefault();
+    loadList({'page': $(this).attr("data-page")}, function () {
+      $('html, body').animate({scrollTop: $(".source-tab-content").offset().top}, 200);
+    });
+  });
+
+  $(".source-tab-content").on("change", ".js-per-page", function () {
+    loadList({'per-page': $(this).val(), 'page': 1});
+  });
+
   $("#source-tab a").click(function () {
     var source_id = $(this).attr("source-id");
     $("ul#source-tab li").removeClass("active");
@@ -80,7 +123,7 @@ $(function () {
       },
       success: function (data) {
         $(".source-tab-content").html(data);
-        $(".source-tab-content table").tablesorter({ headers: { 0: { sorter: false }}});
+        updateSelectedArticlesCount();
       },
       complete: function () {
         $(".source-tab-content").spinner();
@@ -90,48 +133,33 @@ $(function () {
     return false;
   });
 
-  $.fn.loadActiveArticle = function () {
-    var article_id = $(".source-articles tbody tr.active").attr("oid");
+  /* Loads the active row's article, or ``articleId`` (an article that may not be in this tab). */
+  $.fn.loadActiveArticle = function (articleId) {
+    var article_id = articleId || $(".source-articles tbody tr.active").attr("oid");
     var review_id = $("#review-id").val();
     var container = $(this);
 
-    var total_articles = $(".source-articles tbody tr:visible").length;
-    var current_article = 0;
-    $(".source-articles tbody tr:visible").each(function () {
-      current_article++;
-      if ($(this).attr("oid") == article_id) {
-        return false;
-      }
-    });
-
-    $("#modal-article span.current-article").text(current_article);
-    $("#modal-article span.total-articles").text(total_articles);
+    // Where the study is in the whole list (every page), when this page has it.
+    var list = $(".source-tab-content .js-article-list");
+    var rows = $(".source-articles tbody tr").not(".no-data");
+    var index = rows.index(rows.filter("[oid=" + article_id + "]"));
+    $("#modal-article span.current-article").text(index >= 0 ? parseInt(list.attr("data-start"), 10) + index : "–");
+    $("#modal-article span.total-articles").text(list.attr("data-count") || rows.length);
 
     $.ajax({
       url: '/reviews/conducting/article_details/',
-      data: {'review-id': review_id, 'article-id': article_id},
+      data: {'review-id': review_id, 'article-id': article_id, 'round': currentRound()},
       type: 'get',
       cache: false,
       beforeSend: function () {
         $(container).spinner();
+        $("#modal-article .article-modal-star").empty();
       },
       success: function (data) {
         $(container).html(data);
-
-        $('#fileupload').fileupload({
-          url: '/reviews/conducting/articles/upload/',
-          dataType: 'json',
-          done: function (e, data) {
-            data.result.forEach(function (uploadedFile) {
-              $("#files").append("<li class='list-group-item'>" + uploadedFile.name + "</li>");
-            });
-          },
-          progressall: function (e, data) {
-            var progress = parseInt(data.loaded / data.total * 100, 10);
-            $('#progress .progress-bar').css('width', progress + '%');
-          }
-        }).prop('disabled', !$.support.fileInput).parent().addClass($.support.fileInput ? undefined : 'disabled');
-
+        var star = $("#modal-article #article-star-source");
+        $("#modal-article .article-modal-star").html(star.html());
+        star.remove();
       },
       complete: function () {
         $(container).spinner();
@@ -139,14 +167,232 @@ $(function () {
     });
   };
 
+  /* Opens an article in the details window. Its row, when this tab has it, becomes the active one, so that
+     Previous/Next go on from there. */
+  function openArticle(articleId) {
+    $(".source-articles tbody tr").removeClass("active");
+    $(".source-articles tbody tr[oid=" + articleId + "]").addClass("active");
+    $("#modal-article .modal-body").css("height", $(window).height() * 0.7);
+    $("#modal-article .modal-body").loadActiveArticle(articleId);
+    $("#modal-article").modal('show');
+  }
+
   $(".source-tab-content").on("click", "tbody tr", function () {
     if (!$(this).hasClass("no-data")) {
-      $(".source-articles tbody tr").removeClass("active");
-      $(this).addClass("active");
-      $("#modal-article .modal-body").css("height", $(window).height() * 0.7);
-      $("#modal-article .modal-body").loadActiveArticle();
-      $("#modal-article").modal('show');
+      openArticle($(this).attr("oid"));
     }
+  });
+
+
+  /* Reviewers tab inside the article modal: the tab pane is rendered hidden after the form and moved into the
+     tab content, so that posting the decision form does not interfere with the article form. */
+  $("#modal-article").on("click", "a[href='#tab-reviewers']", function () {
+    var source = $("#modal-article #tab-reviewers-source");
+    if ($("#modal-article #tab-reviewers").length === 0 && source.length) {
+      $("#modal-article .tab-content").append('<div role="tabpanel" class="tab-pane" id="tab-reviewers"></div>');
+      $("#modal-article #tab-reviewers").html(source.html());
+      source.remove();
+    }
+  });
+
+  $("#modal-article").on("click", ".btn-record-decision", function () {
+    var btn = $(this);
+    $.ajax({
+      url: '/reviews/conducting/record_decision/',
+      type: 'post',
+      cache: false,
+      data: $("#modal-article #decision-form :input").serialize(),
+      beforeSend: function () { btn.prop("disabled", true); },
+      success: function (data) {
+        $("#modal-article #tab-reviewers").html(data);
+      },
+      error: function (xhr) {
+        $.parsifal.alert("Could not record the decision", $.parsifal.requestError(xhr));
+      },
+      complete: function () { btn.prop("disabled", false); }
+    });
+  });
+
+  /* The star of a study: one mark per study in the review, shared by every member, and not a status. It is
+     toggled from the study list's column or from the study window's title; both are kept in step. */
+  function toggleStar(event) {
+    event.preventDefault();
+    event.stopPropagation();  // a click on the star does not open the study
+    var star = $(this);
+    var articleId = star.attr("data-article-id");
+    $.ajax({
+      url: '/reviews/conducting/article_star/',
+      type: 'post',
+      cache: false,
+      data: {
+        'review-id': $("#review-id").val(),
+        'article-id': articleId,
+        'starred': star.hasClass("starred") ? "0" : "1",
+        'csrfmiddlewaretoken': $(".source-tab-content table").attr("csrf-token") ||
+          $("#article-details [name=csrfmiddlewaretoken]").val()
+      },
+      success: function (html) {
+        var updated = $($.parseHTML($.trim(html))).filter(".js-star");
+        $(".js-star[data-article-id=" + articleId + "]").each(function () {
+          $(this).replaceWith(updated.clone());
+        });
+        var row = $(".source-articles tbody tr[oid=" + articleId + "]");
+        var wasStarred = star.hasClass("starred");
+        row.attr("article-starred", updated.hasClass("starred") ? "1" : "0");
+        if (wasStarred !== updated.hasClass("starred")) {
+          var count = $(".source-tab-content .starred-count");
+          count.text(Math.max(0, parseInt(count.text(), 10) + (wasStarred ? -1 : 1)));
+        }
+        if (wasStarred && $(".source-tab-content .js-starred-filter").hasClass("active")) {
+          loadList();  // only the starred ones are shown: this one leaves the list
+        }
+      },
+      error: function (xhr) {
+        $.parsifal.alert("Could not change the star", $.parsifal.requestError(xhr));
+      }
+    });
+  }
+
+  $(".source-tab-content").on("click", ".js-star", toggleStar);
+  $("#modal-article").on("click", ".js-star", toggleStar);
+
+  $(".source-tab-content").on("click", ".js-starred-filter", function () {
+    var button = $(this).toggleClass("active");
+    button.attr("aria-pressed", button.hasClass("active") ? "true" : "false");
+    loadList({'page': 1});
+  });
+
+  /* Full text tab: the PDF is fetched only when the tab is opened, not with every article of Previous/Next. */
+  $.parsifal.fullText({
+    window: $("#modal-article"),
+    tab: "#tab-full-text",
+    ids: function () {
+      return {
+        csrf: $("#article-details [name=csrfmiddlewaretoken]").val(),
+        review: $("#modal-article #review-id").val(),
+        article: $("#modal-article #article-id").val()
+      };
+    }
+  });
+
+  var agreementConsolidated = false;
+
+  /* The agreement panel for a stage and the two reviewers compared (left out: the first two). */
+  function loadAgreement(stage, userA, userB) {
+    $.ajax({
+      url: '/reviews/conducting/agreement/',
+      data: {'review-id': $("#review-id").val(), 'stage': stage || '', 'user-a': userA || '', 'user-b': userB || ''},
+      type: 'get',
+      cache: false,
+      beforeSend: function () {
+        $("#modal-agreement .modal-body").css("max-height", $(window).height() * 0.7);
+        $("#modal-agreement").modal('show');
+        $("#modal-agreement .modal-body").loading();
+      },
+      success: function (data) {
+        $("#modal-agreement .modal-body").html(data);
+        restoreRule();
+      },
+      complete: function () {
+        $("#modal-agreement .modal-body").stopLoading();
+      }
+    });
+  }
+
+  /* The consolidation rule last used in this review is selected again when the window opens (in this browser). */
+  function ruleKey() {
+    return "parsifal.consolidateRule." + $("#review-id").val();
+  }
+
+  function restoreRule() {
+    var select = $("#modal-agreement #consolidate-form select[name=rule]");
+    try {
+      var rule = window.localStorage.getItem(ruleKey());
+      if (rule && select.find("option[value='" + rule + "']").length) {
+        select.val(rule);
+      }
+    } catch (e) { /* storage blocked: keep the default */ }
+  }
+
+  function rememberRule(rule) {
+    try { window.localStorage.setItem(ruleKey(), rule); } catch (e) { /* storage blocked */ }
+  }
+
+  $("#btn-agreement").click(function () { loadAgreement(); });
+
+  $("#modal-agreement").on("change", "#agreement-stage", function () {
+    loadAgreement($(this).val());  // another stage may have other reviewers: the first two again
+  });
+
+  $("#modal-agreement").on("change", "#agreement-user-a, #agreement-user-b", function () {
+    var userA = $("#modal-agreement #agreement-user-a").val();
+    var userB = $("#modal-agreement #agreement-user-b").val();
+    if (userA === userB) {
+      $.parsifal.alert("Choose two reviewers", "Agreement compares two different reviewers.");
+      return;
+    }
+    loadAgreement($("#modal-agreement #agreement-stage").val(), userA, userB);
+  });
+
+  $("#modal-agreement").on("click", "#btn-consolidate", function () {
+    var btn = $(this);
+    var stage = $("#modal-agreement #agreement-stage").val();
+    var rule = $("#modal-agreement #consolidate-form select[name=rule]").val();
+    var csrf_token = $("#modal-agreement input[name=csrfmiddlewaretoken]").val();
+    $.ajax({
+      url: '/reviews/conducting/consolidate/',
+      type: 'post',
+      cache: false,
+      data: {
+        'review-id': $("#review-id").val(),
+        'stage': stage,
+        'rule': rule,
+        'user-a': $("#modal-agreement #agreement-user-a").val(),
+        'user-b': $("#modal-agreement #agreement-user-b").val(),
+        'csrfmiddlewaretoken': csrf_token
+      },
+      beforeSend: function () { btn.prop("disabled", true); },
+      success: function (data) {
+        agreementConsolidated = true;
+        rememberRule(rule);
+        $("#modal-agreement .modal-body").html(data);
+      },
+      error: function (xhr) {
+        $.parsifal.alert("Could not consolidate", $.parsifal.requestError(xhr));
+        btn.prop("disabled", false);
+      }
+    });
+  });
+
+  $("#modal-agreement").on("hidden.bs.modal", function () {
+    if (agreementConsolidated) {
+      agreementConsolidated = false;
+      loadList();
+    }
+  });
+
+  /* A disagreement opens the article's details, to read it before deciding (the decisions are on its Reviewers
+     tab); "Back to agreement" returns to the agreement window at the same stage. */
+  var agreementStage = null;
+
+  $("#modal-agreement").on("click", ".js-open-article", function (event) {
+    event.preventDefault();
+    var articleId = $(this).attr("data-article-id");
+    agreementStage = $("#modal-agreement #agreement-stage").val() || "";
+    $("#modal-agreement").one("hidden.bs.modal", function () {
+      $("#btn-back-to-agreement").show();
+      openArticle(articleId);
+    }).modal("hide");
+  });
+
+  $("#btn-back-to-agreement").click(function () {
+    var stage = agreementStage;
+    $("#modal-article").one("hidden.bs.modal", function () { loadAgreement(stage); }).modal("hide");
+  });
+
+  $("#modal-article").on("hidden.bs.modal", function () {
+    $("#btn-back-to-agreement").hide();
+    agreementStage = null;
   });
 
   $("body").keydown(function (event) {
@@ -160,7 +406,7 @@ $(function () {
         $(".source-articles tbody tr").removeClass("active");
       }
     }
-    else if (!$("body").hasClass("modal-open")) {
+    else if (!$("body").hasClass("modal-open") && !$(event.target).is("input[type=search], input[type=text], textarea")) {
       if (keyCode == UP_ARROW_KEY) {
         event.preventDefault();
         move(BACKWARD);
@@ -175,36 +421,59 @@ $(function () {
     }
   });
 
-  function move(step) {
-    var active = $(".source-articles tbody tr.active").index();
-    var old_active = active;
-    var size = $(".source-articles tbody tr").length;
-    var next;
-    do {
-      active = (active + step) % size;
-      next = $(".source-articles tbody tr:eq("+active+")");
-    } while($(next).is(":hidden"));
+  /* Makes ``row`` the active one, scrolled into sight. */
+  function activate(row, step) {
     $(".source-articles tbody tr").removeClass("active");
-    $(next).addClass("active");
-
-    var row = $(".source-articles tbody tr.active");
-
-    if (!isScrolledIntoView(row)) {
-      if (active > old_active)
+    row.addClass("active");
+    if (row.length && !isScrolledIntoView(row)) {
+      if (step > 0)
         $('html, body').animate({scrollTop: $(row).offset().top}, 2000);
       else
         $('html, body').animate({scrollTop: $(row).offset().top - $(window).height()}, 2000);
     }
   }
 
-  $("#btn-previous").click(function () {
-    move(BACKWARD);
+  /* The next study (``step`` 1) or the previous one (-1) becomes the active one: on this page, or the first of the
+     next page (the last of the previous one); past the end of the list, its start again. ``done`` runs when it is. */
+  function move(step, done) {
+    var rows = $(".source-articles tbody tr").not(".no-data");
+    if (rows.length === 0) {
+      return;  // nothing on this page
+    }
+    var index = rows.index(rows.filter(".active"));
+    var next = index === -1 ? (step > 0 ? 0 : rows.length - 1) : index + step;
+    var list = $(".source-tab-content .js-article-list");
+    var page = parseInt(list.attr("data-page"), 10) || 1;
+    var pages = parseInt(list.attr("data-pages"), 10) || 1;
+    if (next >= 0 && next < rows.length) {
+      activate(rows.eq(next), step);
+      if (done) { done(); }
+    }
+    else if (pages <= 1) {
+      activate(rows.eq((next + rows.length) % rows.length), step);
+      if (done) { done(); }
+    }
+    else {
+      var target = page + step;
+      target = target < 1 ? pages : target > pages ? 1 : target;
+      loadList({'page': target}, function () {
+        var fresh = $(".source-articles tbody tr").not(".no-data");
+        activate(step > 0 ? fresh.first() : fresh.last(), step);
+        if (done) { done(); }
+      });
+    }
+  }
+
+  function loadActive() {
     $("#modal-article .modal-body").loadActiveArticle();
+  }
+
+  $("#btn-previous").click(function () {
+    move(BACKWARD, loadActive);
   });
 
   $("#btn-next").click(function () {
-    move(FORWARD);
-    $("#modal-article .modal-body").loadActiveArticle();
+    move(FORWARD, loadActive);
   });
 
   function save_article(move_next) {
@@ -212,7 +481,8 @@ $(function () {
     $.ajax({
       url: '/reviews/conducting/save_article_details/',
       cache: false,
-      data: $("#article-details").serialize(),
+      // The study's fields only: the Reviewers tab, once opened, sits inside this form with the decision's own.
+      data: $("#article-details :input").not("#tab-reviewers :input").serialize(),
       type: 'post',
       beforeSend: function () {
         $(".btn-save-article").prop("disabled", true);
@@ -221,8 +491,7 @@ $(function () {
         $(".source-articles table tbody tr[oid=" + article_id + "]").replaceWith(data);
         $(".source-articles table tbody tr[oid=" + article_id + "]").addClass("active");
         if (move_next) {
-          move(FORWARD);
-          $("#modal-article .modal-body").loadActiveArticle();
+          move(FORWARD, loadActive);
         }
         else {
           $("#modal-article .alert .modal-alert").text("Article successfully saved!");
@@ -260,21 +529,21 @@ $(function () {
     }
   });
 
-  function filter_articles(status) {
-    if (status === "ALL") {
-      $(".source-articles table tbody tr").show();
-    }
-    else {
-      $(".source-articles table tbody tr").hide();
-      $(".source-articles table tbody tr[article-status=" + status + "]").show();
-    }
-    $(".source-tab-content input[type=checkbox]").prop("checked", false);
-    $(".source-articles tbody tr").removeClass("active");
-  }
-
+  /* "Show", the search (title, DOI or BibTeX key) and the star filter the whole list, on the server: the list comes
+     again from its first page, with nothing selected. */
   $(".source-tab-content").on("click", "input[name=filter]", function () {
-    filter_articles($(this).val());
-    updateSelectedArticlesCount();
+    loadList({'page': 1});
+  });
+
+  $(".source-tab-content").on("change", ".js-round, .js-round-state", function () {
+    $(".source-tab-content .js-round-state").prop("disabled", !currentRound());
+    loadList({'page': 1});
+  });
+
+  var searchTimer = null;
+  $(".source-tab-content").on("input", ".js-article-search", function () {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () { loadList({'page': 1}); }, 300);
   });
 
   $(".source-tab-content").on("click", "table tbody tr td input[type=checkbox]", function (event) {
@@ -289,17 +558,54 @@ $(function () {
     updateSelectedArticlesCount();
   });
 
+  /* Every study of the list (every page, as filtered), as in the library: offered once the whole page is checked. */
+  var selectingMatching = false;
+
+  function showMatchingMessage() {
+    var list = $(".source-tab-content .js-article-list");
+    var whole = $("#ck-all-articles").is(":checked");
+    if (!whole) { selectingMatching = false; }
+    $(".js-message-select-matching", list).toggle(whole && !selectingMatching);
+    $(".js-message-matching-selected", list).toggle(whole && selectingMatching);
+  }
+
+  $(".source-tab-content").on("click", ".js-select-matching", function () {
+    selectingMatching = true;
+    showMatchingMessage();
+  });
+
+  $(".source-tab-content").on("click", ".js-clear-matching", function () {
+    selectingMatching = false;
+    $("#ck-all-articles").prop("checked", false);
+    $(".source-tab-content table tbody tr td input[type=checkbox]").prop("checked", false);
+    updateSelectedArticlesCount();
+  });
+
   function multiple_articles_actions(article_ids, action) {
     var review_id = $("#review-id").val();
     var csrf_token = $(".source-tab-content table").attr("csrf-token");
+    var data = {
+      'review-id': review_id,
+      'article_ids': article_ids,
+      'round': currentRound(),
+      'round-state': listState()['round-state'],
+      'csrfmiddlewaretoken': csrf_token
+    };
+    var matching = selectingMatching;
+    if (matching) {
+      var state = listState();
+      $.extend(data, {
+        'select-all': 'filter',
+        'source-id': state['source-id'],
+        'status': state['status'],
+        'q': state['q'],
+        'starred': state['starred']
+      });
+    }
 
     $.ajax({
       url: '/reviews/conducting/multiple_articles_action/' + action + '/',
-      data: {
-        'review-id': review_id,
-        'article_ids': article_ids,
-        'csrfmiddlewaretoken': csrf_token
-      },
+      data: data,
       type: 'post',
       cache: false,
       beforeSend: function () {
@@ -307,38 +613,40 @@ $(function () {
         $(".go-button").text("Processing...");
       },
       success: function (data) {
+        if (matching || currentRound()) {
+          loadList();  // studies of other pages changed too, or the ones screened left the round's list
+          return;
+        }
         switch (action) {
           case "remove":
-            $(".source-articles table tbody input[type=checkbox]:checked").each(function () {
-              $(this).closest("tr").remove();
-            });
+            loadList();  // the studies after them move up into this page
             break;
           case "unclassify":
             $(".source-articles table tbody input[type=checkbox]:checked").each(function () {
               var row = $(this).closest("tr");
               $(row).attr("article-status", "U");
-              $("span", row).replaceWith("<span class='label label-default'>Unclassified</span>");
+              $("td.js-status", row).html("<span class='label label-default'>Unclassified</span>");
             });
             break;
           case "accept":
             $(".source-articles table tbody input[type=checkbox]:checked").each(function () {
               var row = $(this).closest("tr");
               $(row).attr("article-status", "A");
-              $("span", row).replaceWith("<span class='label label-success'>Accepted</span>");
+              $("td.js-status", row).html("<span class='label label-success'>Accepted</span>");
             });
             break;
           case "reject":
             $(".source-articles table tbody input[type=checkbox]:checked").each(function () {
               var row = $(this).closest("tr");
               $(row).attr("article-status", "R");
-              $("span", row).replaceWith("<span class='label label-danger'>Rejected</span>");
+              $("td.js-status", row).html("<span class='label label-danger'>Rejected</span>");
             });
             break;
           case "duplicated":
             $(".source-articles table tbody input[type=checkbox]:checked").each(function () {
               var row = $(this).closest("tr");
               $(row).attr("article-status", "D");
-              $("span", row).replaceWith("<span class='label label-warning'>Duplicated</span>");
+              $("td.js-status", row).html("<span class='label label-warning'>Duplicated</span>");
             });
             break;
         }
@@ -407,6 +715,7 @@ $(function () {
     var checked = $(".source-articles table tbody tr td input[type='checkbox']:checked").length;
     $(".articles-selected").text(checked);
     $(".articles-total").text(total);
+    showMatchingMessage();
   };
 
   $(".source-tab-content").on("click", ".btn-find-duplicates", function () {
@@ -450,7 +759,7 @@ $(function () {
         $(btn).text("Resolving...");
       },
       success: function (data) {
-        $("span", row).replaceWith("<span class='label label-warning'>Duplicated</span>");
+        $("td.js-status", row).html("<span class='label label-warning'>Duplicated</span>");
         $(btn).text("Resolved");
         $(row).attr("resolved", "true");
         var duplicates = $("#modal-duplicates .modal-body tr[duplicate=" + duplicate + "]");
@@ -464,7 +773,7 @@ $(function () {
 
         var article_row = $(".source-tab-content .source-articles tr[oid=" + article_id + "]");
         $(article_row).attr("article-status", "D");
-        $("span", article_row).replaceWith("<span class=\"label label-warning\">Duplicated</span>");
+        $("td.js-status", article_row).html("<span class=\"label label-warning\">Duplicated</span>");
       },
       error: function () {
         $(btn).prop("disabled", false);
@@ -498,9 +807,9 @@ $(function () {
           for (var i = ids.length - 1; i >= 0; i--) {
             var article_row = $(".source-tab-content .source-articles tr[oid=" + ids[i] + "]");
             $(article_row).attr("article-status", "D");
-            $("span", article_row).replaceWith("<span class=\"label label-warning\">Duplicated</span>");
+            $("td.js-status", article_row).html("<span class=\"label label-warning\">Duplicated</span>");
           }
-        }
+          }
       },
       complete: function () {
         $(btn).prop("disabled", false);
@@ -518,4 +827,51 @@ $(function () {
     $("#source-tab li.active a").click();
   }
 
+
+  /* Columns of the study list: check the ones to show, order them with the arrows, save; the list reloads. */
+  var $columns = $("#modal-columns");
+
+  $columns.on("click", ".js-column-move", function () {
+    var item = $(this).closest("li");
+    if ($(this).data("step") < 0) { item.prev().before(item); } else { item.next().after(item); }
+  });
+
+  $columns.on("click", ".js-columns-default", function () {
+    var defaults = JSON.parse($("#study-columns-default").text());
+    var list = $columns.find(".js-study-columns");
+    var items = list.children("li").detach();
+    defaults.forEach(function (key) {
+      list.append(items.filter("[data-key='" + key + "']").find("input").prop("checked", true).end());
+    });
+    items.filter(function () { return defaults.indexOf($(this).data("key")) === -1; }).each(function () {
+      list.append($(this).find("input").prop("checked", false).end());
+    });
+  });
+
+  $columns.on("click", ".js-columns-save", function () {
+    var btn = $(this).prop("disabled", true);
+    var chosen = $columns.find(".js-study-columns li").filter(function () {
+      return $(this).find("input").prop("checked");
+    }).map(function () { return $(this).data("key"); }).get();
+    $.ajax({
+      url: '/reviews/conducting/save_study_columns/',
+      type: 'post',
+      traditional: true,
+      data: {
+        'review-id': $("#review-id").val(),
+        'columns': chosen,
+        'csrfmiddlewaretoken': $(".source-tab-content table").attr("csrf-token") || $("input[name=csrfmiddlewaretoken]").first().val()
+      },
+      success: function () {
+        $columns.find(".js-columns-error").hide();
+        $columns.modal("hide");
+        $("#source-tab li.active a").click();  // the list again, with these columns
+      },
+      error: function (xhr) {
+        var message = xhr.responseJSON && xhr.responseJSON.error ? xhr.responseJSON.error : "Could not save the columns.";
+        $columns.find(".js-columns-error").text(message).show();
+      },
+      complete: function () { btn.prop("disabled", false); }
+    });
+  });
 });

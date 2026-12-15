@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% load i18n %}
+
+{% block title %}{% trans "Manage access" %} · {{ review.title }}{% endblock %}
+
+{% block content %}
+  {% include "reviews/review_header.html" %}
+  <div class="row">
+    <div class="col-md-3">
+      {% include "settings/includes/menu.html" with menu="manage_access" %}
+    </div>
+    <div class="col-md-9">
+
+      <div class="panel panel-default">
+        <div class="panel-heading">
+          <h3 class="panel-title">{% trans "Authors" %}</h3>
+        </div>
+        <table class="table table-v-align-middle">
+          <thead>
+            <tr>
+              <th>{% trans "User" %}</th>
+              <th>{% trans "Role" %}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>{{ review.author.profile.get_screen_name }} <small class="text-muted">({{ review.author.username }})</small></td>
+              <td><span class="label label-primary">{% trans "Main author" %}</span></td>
+              <td></td>
+            </tr>
+            {% for row in agents %}
+              <tr>
+                <td>
+                  {{ row.agent.name }} <small class="text-muted">({{ row.agent.user.username }})</small><br>
+                  <small class="text-muted">
+                    {% blocktrans with decisions=row.stats.decisions quality=row.stats.quality_assessments extractions=row.stats.data_extractions %}Recorded so far: {{ decisions }} decisions, {{ quality }} quality assessments, {{ extractions }} data extractions.{% endblocktrans %}
+                  </small>
+                </td>
+                <td><span class="label label-info">{% trans "AI agent" %}</span> <span class="label label-default">{% trans "Co-author" %}</span></td>
+                <td class="text-right" style="white-space: nowrap;">
+                  <form method="post" style="display: inline;" class="js-confirm" data-confirm="{% trans "Issue a new token? The current token of this agent stops working immediately." %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="new_token">
+                    <input type="hidden" name="user_id" value="{{ row.agent.user_id }}">
+                    <button type="submit" class="btn btn-default btn-sm">{% trans "New token" %}</button>
+                  </form>
+                  <form method="post" style="display: inline;" class="js-confirm" data-confirm="{% blocktrans with name=row.agent.name decisions=row.stats.decisions quality=row.stats.quality_assessments extractions=row.stats.data_extractions %}Delete the agent {{ name }}?
+
+This permanently deletes its account, its API tokens and everything it recorded: {{ decisions }} screening decisions (also those made with Exclude with AI, and the log of those runs), {{ quality }} quality assessments and {{ extractions }} data extractions. Studies it imported stay in the review, without an author, and studies rejected in its name stay rejected. This cannot be undone.{% endblocktrans %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="delete_agent">
+                    <input type="hidden" name="user_id" value="{{ row.agent.user_id }}">
+                    <button type="submit" class="btn btn-danger btn-sm"><span class="glyphicon glyphicon-trash"></span> {% trans "Delete agent" %}</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+            {% for author in other_co_authors %}
+              <tr>
+                <td>{{ author.profile.get_screen_name }} <small class="text-muted">({{ author.username }})</small></td>
+                <td><span class="label label-default">{% trans "Co-author" %}</span></td>
+                <td></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if new_token %}
+        <div class="alert alert-warning">
+          <p><strong>{% blocktrans with name=new_token_agent.name %}API token of the agent {{ name }}{% endblocktrans %}</strong></p>
+          <p><code style="user-select: all;">{{ new_token }}</code></p>
+          <p class="small">{% trans "Copy it now: it is shown only once and cannot be recovered. Give it to the agent as PARSIFAL_TOKEN." %}</p>
+        </div>
+      {% endif %}
+
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create_agent">
+        <div class="panel panel-default">
+          <div class="panel-heading">
+            <h3 class="panel-title">{% trans "Create an AI agent as co-author" %}</h3>
+          </div>
+          <div class="panel-body">
+            <p class="text-muted">{% trans "The agent gets an account of its own for this review and an API token. It can edit the protocol, import and select studies, assess quality, extract data and classify, and everything it does is attributed to it. Its screening decisions count as those of one more reviewer. It cannot manage access or delete the review." %}</p>
+            <div class="form-group">
+              <label for="id_name" class="control-label">{% trans "Agent name" %}</label>
+              <input type="text" name="name" id="id_name" class="form-control" maxlength="50" required>
+            </div>
+            <p class="small text-danger"><span class="glyphicon glyphicon-warning-sign"></span> {{ deletion_warning }}</p>
+          </div>
+          <div class="panel-footer">
+            <button type="submit" class="btn btn-success">{% trans "Create agent" %}</button>
+          </div>
+        </div>
+      </form>
+
+      <script>
+        document.querySelectorAll("form.js-confirm").forEach(function (form) {
+          form.addEventListener("submit", function (event) {
+            if (!window.confirm(form.dataset.confirm)) { event.preventDefault(); }
+          });
+        });
+      </script>
+
+    </div>
+  </div>
+{% endblock content %}

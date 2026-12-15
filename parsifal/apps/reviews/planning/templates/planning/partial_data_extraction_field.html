@@ -1,4 +1,4 @@
-<tr oid="{{ field.id }}">
+<tr oid="{{ field.id }}" data-code-id="{{ field.id }}">
   <td style="width: 50px; text-align: center; vertical-align: middle;">
     <input type="hidden" name="data-extraction-field-order" value="{{ question.order }}">
     <a href="javascript:void(0);" style="display: block;" class="js-order-field-up">
@@ -8,20 +8,29 @@
       <span class="glyphicon glyphicon-chevron-down"></span>
     </a>
   </td>
+  <td class="protocol-code"><span class="item-code js-code">{{ field.code }}</span></td>
   <td style="vertical-align: middle;">{{ field.description }}</td>
-  <td style="vertical-align: middle;">{{ field.get_field_type_display }}</td>
+  <td style="vertical-align: middle; white-space: nowrap;">{{ field.get_field_type_display }}</td>
   <td style="vertical-align: middle;">
     {% if field.is_select_field %}
-      <ul>
-        {% for value in field.get_select_values %}
-          <li>{{ value.value }}</li>
-        {% endfor %}
-      </ul>
+      {% comment %}Up to 15 options are all shown; more than that, the first 12 and "+N more".{% endcomment %}
+      {% with values=field.get_select_values %}
+        {% with count=values|length %}
+          <div class="extraction-values">
+            {% for value in values %}
+              <span class="extraction-value{% if count > 15 and forloop.counter > 12 %} hide{% endif %}">{{ value.value }}</span>
+            {% endfor %}
+            {% if count > 15 %}
+              <a href="javascript:void(0);" class="js-extraction-values-more" data-more="+{{ count|add:"-12" }} more">+{{ count|add:"-12" }} more</a>
+            {% endif %}
+          </div>
+        {% endwith %}
+      {% endwith %}
     {% else %}
       n/a
     {% endif %}
   </td>
-  <td style="width: 200px; text-align: right; vertical-align: middle;">
+  <td style="width: 1%; text-align: right; vertical-align: middle; white-space: nowrap;">
     <button type="button" class="btn btn-sm btn-warning btn-edit-data-extraction-field">
       <span class="btn-ajax-normal">
         <span class="glyphicon glyphicon-pencil"></span> edit

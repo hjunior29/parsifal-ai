@@ -1,55 +1,48 @@
-from django.db import models
+from django.contrib.auth.models import User
+from django.core.files.storage import FileSystemStorage, storages
+from django.db import models, transaction
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.utils.translation import gettext_lazy as _
 
+FILES_STORAGE = "files"
 
-class Media(models.Model):
-    IMAGE = "image"
-    VIDEO = "video"
-    MEDIA_TYPES = (
-        (IMAGE, _("Image")),
-        (VIDEO, _("Video")),
-    )
 
-    OG_METATAG = '<meta property="og:{0}" content="{1}" />'
+def files_storage():
+    """Where uploaded files are kept: a private folder in the data directory or an S3-compatible bucket."""
+    return storages[FILES_STORAGE]
 
-    name = models.CharField(max_length=255)
-    url = models.URLField(max_length=500, null=True, blank=True)
-    media_type = models.CharField(max_length=5, choices=MEDIA_TYPES)
-    content = models.FileField(upload_to="site/", null=True, blank=True)
-    content_type = models.CharField(max_length=255, null=True, blank=True)
-    width = models.IntegerField(default=0)
-    height = models.IntegerField(default=0)
+
+def files_are_local():
+    return isinstance(files_storage(), FileSystemStorage)
+
+
+class StoredFile(models.Model):
+    """
+    One uploaded file and where it is kept. Records point at it (a study's full text is ``Article.pdf``); the object
+    in the storage is deleted with the row, once the transaction commits.
+    """
+
+    key = models.CharField(max_length=255, unique=True)  # its name in the storage
+    filename = models.CharField(max_length=255)  # the name it was uploaded with, given back on download
+    content_type = models.CharField(max_length=100)
+    size = models.PositiveBigIntegerField()
+    sha256 = models.CharField(max_length=64)
+    uploaded_by = models.ForeignKey(User, null=True, blank=True, related_name="+", on_delete=models.SET_NULL)
+    created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        verbose_name = _("media file")
-        verbose_name_plural = _("media files")
+        verbose_name = _("stored file")
+        verbose_name_plural = _("stored files")
 
-    def __unicode__(self):
-        return self.name
+    def __str__(self):
+        return self.filename
 
-    def get_fb_og_image_metatags(self):
-        return "{0}\n{1}\n{2}\n{3}\n{4}".format(
-            self.OG_METATAG.format("image", self.url),
-            self.OG_METATAG.format("image:secure_url", self.url),
-            self.OG_METATAG.format("image:type", self.content_type),
-            self.OG_METATAG.format("image:width", self.width),
-            self.OG_METATAG.format("image:height", self.height),
-        )
+    def open(self):
+        return files_storage().open(self.key, "rb")
 
-    def get_fb_og_video_metatags(self):
-        return "{0}\n{1}\n{2}\n{3}\n{4}\n{5}".format(
-            self.OG_METATAG.format("video", self.url),
-            self.OG_METATAG.format("video:secure_url", self.url),
-            self.OG_METATAG.format("video:type", self.content_type),
-            self.OG_METATAG.format("video:width", self.width),
-            self.OG_METATAG.format("video:height", self.height),
-            self.OG_METATAG.format("image", self.content.url),
-        )
 
-    def get_fb_og_metatags(self):
-        if self.media_type == self.IMAGE:
-            return self.get_fb_og_image_metatags()
-        elif self.media_type == self.VIDEO:
-            return self.get_fb_og_video_metatags()
-        else:
-            return ""
+@receiver(post_delete, sender=StoredFile)
+def delete_stored_object(sender, instance, **kwargs):
+    key = instance.key
+    transaction.on_commit(lambda: files_storage().delete(key))

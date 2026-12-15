@@ -1,0 +1,41 @@
+# Native install (no Docker). See doc/16-self-hosting.md, "Option B".
+# Assumes: user `parsifal`, repository at /opt/parsifal/app, virtualenv at /opt/parsifal/venv,
+# settings in /opt/parsifal/app/.env (SECRET_KEY, ALLOWED_HOSTS, ...) and data in /var/lib/parsifal.
+#
+#   sudo cp deploy/systemd/parsifal.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now parsifal
+#   journalctl -u parsifal -f
+
+[Unit]
+Description=Parsifal (systematic literature reviews)
+After=network.target
+
+[Service]
+Type=exec
+User=parsifal
+Group=parsifal
+WorkingDirectory=/opt/parsifal/app
+Environment=PATH=/opt/parsifal/venv/bin:/usr/bin:/bin
+Environment=DJANGO_SETTINGS_MODULE=parsifal.settings.production
+Environment=PARSIFAL_DATA_DIR=/var/lib/parsifal
+Environment=PARSIFAL_COLLECTSTATIC=True
+# Only the reverse proxy on this machine talks to gunicorn.
+Environment=BIND=127.0.0.1
+Environment=PORT=8000
+# Same start-up as the container: backup when migrations wait, migrate, sources, gunicorn.
+ExecStart=/opt/parsifal/app/bin/entrypoint.sh serve
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+# Hardening: the service writes only to its data directory.
+StateDirectory=parsifal
+StateDirectoryMode=0750
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/parsifal
+
+[Install]
+WantedBy=multi-user.target

@@ -4,7 +4,9 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.translation import gettext, gettext_lazy as _
 
+from parsifal.apps.accounts.models import ApiToken
 from parsifal.apps.authentication.models import Profile
+from parsifal.apps.core import jev
 
 
 class UserEmailForm(forms.ModelForm):
@@ -34,6 +36,7 @@ class UserEmailForm(forms.ModelForm):
 class ProfileForm(forms.ModelForm):
     first_name = forms.CharField(label=_("First name"), max_length=150, required=False)
     last_name = forms.CharField(label=_("Last name"), max_length=150, required=False)
+    field_order = ("first_name", "last_name", "theme")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -42,7 +45,7 @@ class ProfileForm(forms.ModelForm):
 
     class Meta:
         model = Profile
-        fields = ("first_name", "last_name", "public_email", "url", "institution", "location")
+        fields = ("theme",)
 
     @transaction.atomic()
     def save(self, commit=True):
@@ -51,3 +54,79 @@ class ProfileForm(forms.ModelForm):
         if commit:
             self.instance.user.save()
         return super().save(commit)
+
+
+def model_label(model):
+    details = " · ".join(value for value in (model.get("description"), model.get("release_date")) if value)
+    return f"{model['name']} — {details}" if details else model["name"]
+
+
+class JevIntegrationForm(forms.Form):
+    """API key and model for Jev. A blank key keeps the one already saved."""
+
+    api_key = forms.CharField(
+        label=_("API key"),
+        widget=forms.PasswordInput(attrs={"class": "form-control", "autocomplete": "off"}),
+        max_length=500,
+        required=False,
+    )
+    model = forms.CharField(
+        label=_("Model"),
+        widget=forms.TextInput(attrs={"class": "form-control"}),
+        max_length=100,
+        help_text=_(
+            "Pin a version such as jev-1.13.0 so that results stay reproducible; aliases like jev-latest change "
+            "without notice."
+        ),
+    )
+
+    def __init__(self, *args, has_key=False, models=(), current_model=None, models_error="", **kwargs):
+        super().__init__(*args, **kwargs)
+        self.has_key = has_key
+        if has_key:
+            self.fields["api_key"].help_text = _("Leave blank to keep the current key.")
+        self.fields["model"].widget.attrs["id"] = "jev-model"
+        if not models and not models_error:
+            # No key to ask Jev with yet: a select holding the default, filled with Jev's list as soon as a key is
+            # pasted (the page asks Jev with the key being typed, before it is saved).
+            default = current_model or jev.DEFAULT_MODEL
+            self.fields["model"].label = _("Default model")
+            self.fields["model"].help_text = _("Paste the API key to load the models Jev lists for it.")
+            self.fields["model"].widget = forms.Select(
+                attrs={"class": "form-control", "id": "jev-model"}, choices=[(default, default)]
+            )
+        if models:
+            # Jev's own list, asked when the page loads; the saved default stays selectable even if Jev dropped it.
+            choices = [(m["name"], model_label(m)) for m in models]
+            if current_model and current_model not in {m["name"] for m in models}:
+                choices.append((current_model, gettext("%(model)s (not listed by Jev)") % {"model": current_model}))
+            self.fields["model"] = forms.ChoiceField(
+                label=_("Default model"),
+                choices=choices,
+                widget=forms.Select(attrs={"class": "form-control", "id": "jev-model"}),
+                help_text=_(
+                    "Models available to your key, as listed by Jev. This is the default for Exclude with AI; each "
+                    "run can use another one. Prefer a pinned version (jev-1.13.0) over an alias like jev-latest."
+                ),
+            )
+
+    def clean_api_key(self):
+        api_key = self.cleaned_data["api_key"].strip()
+        if not api_key and not self.has_key:
+            raise ValidationError(gettext("Paste the API key from your TypeSafe account."))
+        return api_key
+
+    def clean_model(self):
+        return self.cleaned_data["model"].strip()
+
+
+class ApiTokenForm(forms.ModelForm):
+    name = forms.CharField(
+        label=_("Token name"),
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": _("e.g. Claude Code on my laptop")}),
+        max_length=100,
+    )
+
+    class Meta:
+        model = ApiToken
+        fields = ("name",)

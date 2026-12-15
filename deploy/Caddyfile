@@ -1,0 +1,11 @@
+# Reverse proxy with automatic HTTPS (Let's Encrypt). Replace the domain; works for Docker and native installs.
+# In .env: PARSIFAL_HTTPS=True, ALLOWED_HOSTS=parsifal.example.org, CSRF_TRUSTED_ORIGINS=https://parsifal.example.org
+
+parsifal.example.org {
+	encode gzip
+	# PDFs up to PARSIFAL_PDF_MAX_MB (default 50).
+	request_body {
+		max_size 64MB
+	}
+	reverse_proxy 127.0.0.1:8000
+}

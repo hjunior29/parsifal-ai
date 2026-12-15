@@ -8,14 +8,6 @@
   <script>
     $(function () {
 
-      $("#id_user").change(function () {
-        if ($(this).val() !== "") {
-          $("#confirm-transfer").prop("disabled", false);
-        }
-        else {
-          $("#confirm-transfer").prop("disabled", true);
-        }
-      });
 
       $("#enable-confirm-deletion").click(function () {
         if ($(this).is(":checked")) {
@@ -28,6 +20,14 @@
 
       $("#formDeleteReview").submit(function () {
         $("#formDeleteReview button[type='submit']").disable();
+      });
+
+      $("#enable-confirm-reset").change(function () {
+        $("#confirm-reset").prop("disabled", !this.checked);
+      });
+
+      $("#formResetSelection").submit(function () {
+        $("#confirm-reset").prop("disabled", true);
       });
 
     });
@@ -64,9 +64,12 @@
         </div>
         <ul class="list-group">
           <li class="list-group-item">
-            <button type="button" class="btn btn-danger pull-right" data-toggle="modal" data-target="#transfer-review">{% translate "Transfer" %}</button>
-            <p><strong>{% translate "Transfer ownership" %}</strong></p>
-            <p style="margin-bottom: 0;">{% translate "Transfer this review to another user." %}</p>
+            <button type="button" class="btn btn-danger pull-right" data-toggle="modal" data-target="#reset-selection">Reset</button>
+            <p><strong>Reset the study selection</strong></p>
+            <p style="margin-bottom: 0;">
+              Every study except duplicates goes back to unclassified, so you can screen again — for instance with
+              another request to Jev. The log of the AI screening runs is kept.
+            </p>
           </li>
           <li class="list-group-item">
             <button type="button" class="btn btn-danger pull-right" data-toggle="modal" data-target="#delete-review">{% translate "Delete" %}</button>
@@ -76,22 +79,51 @@
         </ul>
       </div>
 
-      <form method="post" action="{% url 'transfer_review' %}">
+
+      <form method="post" action="{% url "reset_selection" review.author.username review.name %}" id="formResetSelection">
         {% csrf_token %}
-        <input type="hidden" name="review-id" value="{{ review.pk }}">
-        <div class="modal fade" id="transfer-review" tabindex="-1" role="dialog" aria-labelledby="transfer-review-title" aria-hidden="true">
+        <div class="modal fade" id="reset-selection" tabindex="-1" role="dialog" aria-labelledby="reset-selection-title" aria-hidden="true">
           <div class="modal-dialog">
             <div class="modal-content">
               <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal" aria-label="{% translate "Close" %}"><span aria-hidden="true">&times;</span></button>
-                <h4 class="modal-title" id="transfer-review-title">{% translate "Transfer ownership" %}</h4>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                <h4 class="modal-title" id="reset-selection-title">Reset the study selection?</h4>
               </div>
               <div class="modal-body">
-                <label for="id_user" class="control-label">{% translate "New owner's Parsifal username:" %}</label>
-                <input type="text" id="id_user" name="transfer-user" class="form-control">
+                <p>This action <strong>CANNOT</strong> be undone.</p>
+                <ul>
+                  <li>
+                    <strong>{{ reset.to_unclassify }}</strong> stud{{ reset.to_unclassify|pluralize:"y goes,ies go" }} back to unclassified, without a criterion
+                    (now {{ reset.accepted }} accepted, {{ reset.rejected }} rejected, {{ reset.unclassified }} unclassified).
+                  </li>
+                  <li>Duplicates stay duplicates ({{ reset.duplicated }}).</li>
+                  {% if reset.running_run %}<li>The AI screening run in progress is discarded.</li>{% endif %}
+                  <li>
+                    Kept: the log of the {{ reset.runs }} AI screening run{{ reset.runs|pluralize }} (with the request
+                    sent to Jev, which the next run starts from), stars, PDFs, quality assessments and extracted data.
+                  </li>
+                </ul>
+                {% if reset.reviewers %}
+                  <p style="margin-bottom: 4px;"><strong>Delete the decisions of</strong> <small class="text-muted">(Reviewers tab and Reviewer agreement)</small></p>
+                  {% for row in reset.reviewers %}
+                    <div class="checkbox" style="margin-top: 0;">
+                      <label>
+                        <input type="checkbox" name="reviewer_ids" value="{{ row.user.pk }}"{% if row.is_agent %} checked{% endif %}>
+                        {{ row.user.profile.get_screen_name }} ({{ row.user.username }}){% if row.is_agent %} · AI agent{% endif %}
+                        <span class="text-muted">— {{ row.decisions }} decision{{ row.decisions|pluralize }}</span>
+                      </label>
+                    </div>
+                  {% endfor %}
+                  <p class="help-block small">The reviewers left unchecked keep their decisions.</p>
+                {% endif %}
+                <div class="checkbox">
+                  <label>
+                    <input type="checkbox" id="enable-confirm-reset"> I understand the consequences.
+                  </label>
+                </div>
               </div>
               <div class="modal-footer">
-                <button type="submit" id="confirm-transfer" class="btn btn-danger btn-block">{% translate "Transfer ownership" %}</button>
+                <button type="submit" id="confirm-reset" class="btn btn-danger btn-block" disabled>Reset the study selection</button>
               </div>
             </div>
           </div>

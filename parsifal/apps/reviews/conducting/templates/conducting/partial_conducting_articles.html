@@ -14,9 +14,36 @@
             Export Articles
           </button>
         </form>
+        <button type="button" class="btn btn-sm btn-default btn-ai-screening" data-phase="exclusion" title="Jev rejects the studies that clearly meet an exclusion criterion">
+          <span class="glyphicon glyphicon-flash"></span>
+          Exclude with AI
+        </button>
+        <button type="button" class="btn btn-sm btn-default btn-ai-screening" data-phase="inclusion" title="Jev accepts the studies that meet the inclusion criteria (all, or one, as the protocol says)">
+          <span class="glyphicon glyphicon-ok-circle"></span>
+          Include with AI
+        </button>
+        <button type="button" class="btn btn-sm btn-default btn-ai-screening" data-phase="screen" title="Both in one request: Jev rejects by the exclusion criteria, else accepts by the inclusion criteria, else leaves the study undecided">
+          <span class="glyphicon glyphicon-filter"></span>
+          Screen with AI
+        </button>
       </div>
     {% endif %}
-    <div class="studies-action" style="margin: 10px 0;">
+    <div class="studies-action clearfix" style="margin: 10px 0;">
+      <div class="pull-right studies-search">
+        <div class="input-group">
+          <span class="input-group-btn">
+            <button type="button" class="btn btn-default js-starred-filter" aria-pressed="false" title="Show only the starred studies (with the status chosen in Show and the search); the number counts every starred study of this tab">
+              <span class="glyphicon glyphicon-star"></span> <span class="starred-count">{{ starred_count }}</span>
+            </button>
+          </span>
+          <input type="search" class="form-control js-article-search" placeholder="Search title, DOI or BibTeX key" aria-label="Search title, DOI or BibTeX key" autocomplete="off">
+          <span class="input-group-btn">
+            <button type="button" class="btn btn-default" data-toggle="modal" data-target="#modal-columns" title="Choose the columns of this list and their order">
+              <span class="glyphicon glyphicon-th-list"></span> Columns
+            </button>
+          </span>
+        </div>
+      </div>
       <strong>Action:</strong>
       <select class="select-action form-control" style="width: 200px; display: inline-block;">
         <option value="">Select...</option>
@@ -27,7 +54,7 @@
         <option value="duplicated">Mark as duplicated</option>
       </select>
       <button type="button" class="btn btn-default go-button">Go</button>
-      <span class="text-muted"><span class="articles-selected">0</span> of <span class="articles-total">{{ articles.count }}</span> selected</span>
+      <span class="text-muted"><span class="articles-selected">0</span> of <span class="articles-total">{{ page.object_list|length }}</span> selected on this page</span>
     </div>
     <p>
       <strong>Show:</strong>
@@ -47,42 +74,29 @@
         <input type="radio" name="filter" value="D"> Duplicated
       </label>
     </p>
+    {% if review.is_rapid_review %}
+      {% comment %}
+        Round mode (rapid reviews): the studies of a screening round; a status given here is also your decision at
+        that round. The title round shows the titles only: the abstract is a click away in the study.
+      {% endcomment %}
+      <p class="form-inline study-round">
+        <label for="study-round"><strong>Round:</strong></label>
+        <select id="study-round" class="form-control input-sm js-round">
+          <option value="">Every study</option>
+          {% for value, label in review.stage_choices %}
+            <option value="{{ value }}"{% if value == round %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <select class="form-control input-sm js-round-state" aria-label="Which studies of the round"{% if not round %} disabled{% endif %}>
+          <option value="pending">To screen (by me)</option>
+          <option value="decided">Screened (by me)</option>
+          <option value="">Every study of the round</option>
+        </select>
+        <span class="help-block study-round-help">In a round, accepting or rejecting a study is also your decision at that round.</span>
+      </p>
+    {% endif %}
   </div>
   <div class="source-articles">
-    <table class="table table-hover table-bordered" csrf-token="{{ csrf_token }}" source-id="{{ source.id }}" style="font-size: 13px">
-      <thead>
-        <tr>
-          <th style="width: 35px; text-align: center;"><input type="checkbox" id="ck-all-articles"></th>
-          {% comment %}<th style="width: 35px; text-align: center;"><span class="glyphicon glyphicon-file"></span></th>{% endcomment %}
-          <th>Bibtex Key</th>
-          <th>Title</th>
-          <th>Author</th>
-          <th>Journal</th>
-          <th style="min-width: 80px;">Year</th>
-          <th style="min-width: 100px;">Added by</th>
-          <th style="min-width: 100px;">Added at</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for article in articles %}
-          <tr oid="{{ article.id }}" article-status="{{ article.status }}">
-            <td style="text-align: center;"><input type="checkbox" value="{{ article.id }}"></td>
-            <td>{{ article.bibtex_key }}</td>
-            <td>{{ article.title }}</td>
-            <td>{{ article.author }}</td>
-            <td>{{ article.journal }}</td>
-            <td>{{ article.year }}</td>
-            <td>{{ article.created_by.profile.get_screen_name }}</td>
-            <td>{{ article.created_at|date:"d M Y H:i:s" }}</td>
-            <td>{{ article.get_status_html|safe }}</td>
-          </tr>
-        {% empty %}
-          <tr class="no-data">
-            <td colspan="9">No articles.</td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    {% include "conducting/partial_conducting_articles_list.html" %}
   </div>
 </div>

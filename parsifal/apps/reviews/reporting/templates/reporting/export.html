@@ -54,6 +54,11 @@
           <div class="col-sm-12">
             <h4>Planning <button type="button" class="btn btn-default btn-sm js-toggle-all" data-checked="true">Toggle all</button></h4>
           </div>
+          {% if review.is_rapid_review %}
+            <div class="col-sm-4 col-md-3">
+              <div class="checkbox"><label><input type="checkbox" checked name="export" value="practical_context"> Practical Context</label></div>
+            </div>
+          {% endif %}
           <div class="col-sm-4 col-md-3">
             <div class="checkbox"><label><input type="checkbox" checked name="export" value="objectives"> Objectives</label></div>
           </div>
@@ -80,6 +85,11 @@
           </div>
           <div class="col-sm-4 col-md-3">
             <div class="checkbox"><label><input type="checkbox" checked name="export" value="data_extraction_form"> Data Extraction Form</label></div>
+            <div class="checkbox"><label><input type="checkbox" checked name="export" value="selection_procedure"> Study Selection Procedure</label></div>
+            <div class="checkbox"><label><input type="checkbox" checked name="export" value="synthesis_strategy"> Synthesis Strategy</label></div>
+            <div class="checkbox"><label><input type="checkbox" checked name="export" value="validity_threats"> Validity Threats</label></div>
+            <div class="checkbox"><label><input type="checkbox" checked name="export" value="test_set"> Search Evaluation (known papers)</label></div>
+            {% if review.is_rapid_review %}<div class="checkbox"><label><input type="checkbox" checked name="export" value="rapid_checklist"> Rapid Review Checklist</label></div>{% endif %}
           </div>
         </div>
 
@@ -94,6 +104,7 @@
           </div>
           <div class="col-sm-4 col-md-3">
             <div class="checkbox"><label><input type="checkbox" checked name="export" value="number_imported_studies"> Number of Imported Studies</label></div>
+            <div class="checkbox"><label><input type="checkbox" checked name="export" value="search_documentation"> Search Documentation (type, date, years, results)</label></div>
           </div>
           {% comment %}
           <div class="col-sm-4 col-md-3">
@@ -104,8 +115,20 @@
           </div>
           <div class="col-sm-4 col-md-3">
             <div class="checkbox"><label><input type="checkbox" checked name="export" value="data_analysis"> Data Analysis</label></div>
+            <div class="checkbox"><label><input type="checkbox" checked name="export" value="process_checklist"> Process Evaluation Checklist (Petersen et al.)</label></div>
           </div>
           {% endcomment %}
+        </div>
+
+        <hr>
+
+        <div class="row reporting-group">
+          <div class="col-sm-12">
+            <h4>Reporting <button type="button" class="btn btn-default btn-sm js-toggle-all" data-checked="true">Toggle all</button></h4>
+          </div>
+          <div class="col-sm-4 col-md-3">
+            <div class="checkbox"><label><input type="checkbox" checked name="export" value="threats"> Threats to Validity</label></div>
+          </div>
         </div>
       </div>
       <div class="panel-footer">

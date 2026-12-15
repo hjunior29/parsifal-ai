@@ -1,0 +1,1 @@
+Conducting → Snowballing: by iteration, each seed with its backward and forward collections and an Import window (the tool, the date, the .bib file or none listed); each iteration says what it found and when the snowballing ends. The screening and study windows say where a study found by snowballing came from.

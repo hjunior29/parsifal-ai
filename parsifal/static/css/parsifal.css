@@ -18,16 +18,34 @@ html, body {
   height: 100%;
 }
 
+/* Keep the viewport width stable whether a page needs a vertical scrollbar or not. */
+html {
+  overflow-y: scroll;
+}
+
+@supports (scrollbar-gutter: stable) {
+  html {
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+}
+
+/* Bootstrap 3 adds inline padding-right on body.modal-open assuming the root scrollbar disappears,
+   which would double-shift content when the root gutter stays reserved. */
+body.modal-open {
+  padding-right: 0 !important;
+}
+
 .wrapper {
   position: relative;
   min-height: 100%;
   height: auto !important;
   height: 100%;
-  margin: 0 auto -50px;
+  margin: 0 auto -64px;
 }
 
 .push {
-  height: 50px;
+  height: 64px;
 }
 
 header .navbar {
@@ -68,34 +86,97 @@ main {
 }
 
 footer {
-  border-top: 1px solid #E7E7E7;
-  height: 50px;
-  background-color: #fff;
+  border-top: 1px solid #e7e7e7;
+  min-height: 64px;
+  background-color: #fafafa;
+  color: #666;
+  font-size: 13px;
 }
 
-footer .legal {
-  padding-top: 14px;
+.footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  min-height: 63px;
+  padding: 12px 0;
 }
 
-footer ul li {
-  display: inline;
-  margin-right: 15px;
+.footer-brand-group {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-footer .social {
-  padding-top: 10px;
-  font-size: 20px;
-  text-align: right;
+.footer-brand {
+  font-family: 'Playball', cursive;
+  font-size: 22px;
+  line-height: 1;
+  color: #555;
+  text-decoration: none;
 }
 
-footer .social a {
-  color: #777;
-  margin-left: 10px;
-  transition: all 0.2s ease 0s;
-}
-
-footer .social a:hover {
+.footer-brand:hover,
+.footer-brand:focus {
   color: #333;
+  text-decoration: none;
+}
+
+.footer-meta a {
+  color: #555;
+  font-weight: 500;
+}
+
+.footer-meta a:hover,
+.footer-meta a:focus {
+  color: #337ab7;
+}
+
+.footer-sep {
+  margin: 0 5px;
+  color: #bbb;
+}
+
+.footer-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.footer-nav a {
+  color: #666;
+  transition: color 0.15s ease;
+}
+
+.footer-nav a:hover,
+.footer-nav a:focus {
+  color: #333;
+  text-decoration: none;
+}
+
+.footer-version {
+  display: inline-block;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #777;
+  background-color: #eeeeee;
+  border: 1px solid #e0e0e0;
+  border-radius: 3px;
+}
+
+.footer-github {
+  font-size: 19px;
+  line-height: 1;
+  color: #666;
+}
+
+.footer-github:hover,
+.footer-github:focus {
+  color: #222;
 }
 
 article {
@@ -406,18 +487,18 @@ ul.review-menu li.active {
   }
 }
 
-#tbl-quality td.answer {
+.panel-quality-assessment td.answer {
   cursor: pointer;
   text-align: center;
   width: 100px;
   transition: all 0.2s ease 0s;
 }
 
-#tbl-quality td.answer:hover {
+.panel-quality-assessment td.answer:hover {
   background-color: #f5f5f5;
 }
 
-#tbl-quality td.selected-answer {
+.panel-quality-assessment td.selected-answer {
   background-color: #337ab7!important;
   color: #fff;
 }
@@ -437,6 +518,45 @@ ul.review-menu li.active {
 
 .data-extraction-panel .form-group:last-child {
   margin-bottom: 0;
+}
+
+/* The options of a select-many field of Data Extraction, in columns read top to bottom. Bootstrap's inline
+   checkboxes shift every one after the first, so the wrapped lines did not line up. */
+.extraction-options {
+  column-width: 240px;
+  column-gap: 24px;
+}
+
+.extraction-options .checkbox-inline {
+  display: block;
+  margin-left: 0;
+  break-inside: avoid;
+}
+
+/* The evidence of a value of Data Extraction, under its input. */
+.extraction-evidence-label {
+  display: block;
+  margin: 6px 0 2px;
+  font-size: 12px;
+  font-weight: normal;
+  color: #777;
+}
+
+/* The options of a select field in the Data Extraction form of Planning: tags that wrap, the first ones only until
+   "more" is clicked. */
+.extraction-value {
+  display: inline-block;
+  margin: 0 4px 4px 0;
+  padding: 1px 7px;
+  border: 1px solid #ddd;
+  border-radius: 3px;
+  background-color: #f7f7f7;
+  color: #333;
+  font-size: 12px;
+}
+
+.extraction-values a {
+  white-space: nowrap;
 }
 
 /* Bootstrap overrides */
@@ -492,6 +612,104 @@ th.headerSortUp:after {
   font-weight: 300;
 }
 
+/* The pager of the lists of Conducting: the study list, quality assessment, data extraction */
+.conducting-pager {
+  margin: 0 0 20px;
+}
+
+.conducting-pager .pagination {
+  margin: 0 0 10px 10px;
+}
+
+.conducting-pager-info {
+  margin: 5px 0 10px;
+}
+
+.conducting-pager-info .control-label {
+  font-weight: normal;
+  margin: 0;
+}
+
+.conducting-pager-info select {
+  width: auto;
+  display: inline-block;
+}
+
+/* The studies of Quality Assessment and Data Extraction: a panel per study, opened from its heading */
+.js-toggle-study {
+  cursor: pointer;
+}
+
+.js-toggle-study .js-toggle-icon {
+  font-size: 11px;
+  color: #999;
+  margin-right: 4px;
+}
+
+.study-heading-controls {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.study-heading-controls > * {
+  margin-left: 10px;
+}
+
+.study-heading-controls small {
+  font-size: 100%;
+}
+
+.panel-quality-assessment .table {
+  margin-bottom: 0;
+}
+
+.study-list-controls .form-inline .form-control,
+.study-list-controls .form-inline .control-label {
+  margin-left: 6px;
+}
+
+.study-list-controls .control-label {
+  font-weight: normal;
+}
+
+.study-window-facts dt {
+  width: 120px;
+}
+
+.study-window-facts dd {
+  margin-left: 135px;
+}
+
+/* The study list's "select all N studies" line (as the library's) */
+.study-selection-message {
+  padding: 8px;
+  margin-bottom: 10px;
+}
+
+/* A list reloading (another page, filter or order): what it showed fades until the new one comes */
+.list-reloading {
+  opacity: 0.5;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+/* Our own arrow on selects, away from the border: the browser's sits almost on it. */
+select.form-control:not([multiple]):not([size]) {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  padding-right: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23555' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 10px 6px;
+}
+
+/* Bootstrap's line-height of 30px, which the browser's own select ignored, would cut the text. */
+select.form-control.input-sm:not([multiple]):not([size]) {
+  line-height: 1.5;
+}
+
 select optgroup {
   font-family: inherit;
   font-size: inherit;
@@ -505,3 +723,376 @@ select optgroup {
   color: #8a6d3b;
   padding: 10px;
 }
+
+
+/* In-app documentation (parsifal.apps.docs) */
+.docs-masthead { padding: 40px 0; }
+.docs-content article h1 { margin-top: 0; font-size: 28px; }
+.docs-content article h2 { margin-top: 30px; padding-bottom: 6px; border-bottom: 1px solid #eee; font-size: 22px; }
+.docs-content article h3 { margin-top: 24px; font-size: 18px; }
+.docs-content article table { width: 100%; margin-bottom: 20px; border-collapse: collapse; }
+.docs-content article table th, .docs-content article table td { padding: 8px; border-top: 1px solid #ddd; vertical-align: top; text-align: left; }
+.docs-content article table code { font-size: 12px; word-break: break-word; }
+.docs-content article table thead th { border-bottom: 2px solid #ddd; }
+.docs-content article pre { background: #f7f7f9; border: 1px solid #e1e1e8; padding: 12px; font-size: 13px; overflow-x: auto; }
+.docs-content article pre code { background: transparent; color: inherit; padding: 0; white-space: pre; }
+.docs-content article code { white-space: pre-wrap; }
+.docs-content article blockquote { font-size: 14px; }
+.docs-pager { margin-top: 0; }
+.list-group-item .docs-summary { display: block; color: #999; font-size: 12px; margin-top: 2px; }
+/* The selected page: a light tint of the orange marker, with the summary still readable. */
+div.list-group.docs-nav a.list-group-item.active { background-color: #fdf3ea; color: #333; }
+div.list-group.docs-nav a.list-group-item.active .docs-summary { color: #8a6f5c; }
+
+
+/* History of a review */
+.history-filters .form-control,
+.history-filters .checkbox,
+.history-filters .btn { margin: 0 4px 6px 0; }
+.history-filters .control-label { font-weight: normal; margin-right: 4px; }
+.history-study { margin: 10px 0 0; }
+.history-table { margin-bottom: 0; }
+.history-table .history-when { width: 70px; white-space: nowrap; color: #777; }
+.history-table .history-who { width: 18%; }
+.history-table .history-area { width: 14%; }
+.history-table .history-via { width: 60px; color: #777; }
+.history-details-toggle { margin-left: 6px; font-size: 12px; }
+.history-details > td { background-color: #fafafa; color: #333; }
+.history-table .history-changes { width: auto; min-width: 50%; margin-bottom: 8px; background-color: transparent; }
+.history-table > tbody > tr.history-day > td { background-color: #f5f5f5; color: #333; }
+.history-changes .history-value { white-space: pre-wrap; word-break: break-word; max-width: 420px; }
+.history-items { margin-bottom: 8px; padding-left: 20px; }
+.history-studies-heading { margin-bottom: 4px; }
+.history-pager { margin: 0; }
+.history-pager-info { margin: 5px 0 0; }
+
+/* Threats to Validity (Reporting): each threat under its type, with its description and mitigation. */
+.threat-type {
+  margin-top: 20px;
+}
+
+.threat {
+  padding: 8px 0 4px;
+  border-top: 1px solid #eee;
+}
+
+.threat-title {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.threat-text {
+  white-space: pre-wrap;
+}
+
+.threat-form {
+  margin-top: 10px;
+}
+
+.threat-examples li {
+  margin-bottom: 4px;
+}
+
+
+/* Search (Conducting): over each search string, the links to its source and the button that copies it. */
+.search-string-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+
+.search-string-links a + a {
+  margin-left: 16px;
+}
+
+.search-string-toolbar .btn {
+  margin-left: auto;
+}
+
+/* Known studies (Import Studies): the test set that evaluates the search, each with whether it was imported. */
+.known-studies-recall {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.known-studies .list-group-item {
+  border-left: 0;
+  border-right: 0;
+}
+
+.known-study-actions {
+  margin-left: 8px;
+  white-space: nowrap;
+}
+
+.known-study-title {
+  overflow-wrap: anywhere;
+}
+
+.known-study-meta {
+  margin-top: 4px;
+}
+
+.known-study-add-form {
+  margin-top: 12px;
+}
+
+/* Manuscripts (Reporting): each manuscript with its versions; a PDF is read in the viewer. */
+.manuscripts-intro {
+  margin: 0 0 15px;
+}
+
+.manuscript .panel-heading small {
+  display: block;
+  margin-top: 4px;
+}
+
+.manuscript-upload .form-group {
+  margin-right: 8px;
+}
+
+.manuscript-upload .manuscript-notes {
+  width: 340px;
+  max-width: 100%;
+}
+
+.manuscript-form {
+  margin-bottom: 0;
+}
+
+.manuscript-versions {
+  margin-bottom: 0;
+}
+
+.manuscript-version-number {
+  width: 110px;
+  white-space: nowrap;
+}
+
+.manuscript-actions {
+  white-space: nowrap;
+}
+
+.manuscript-frame {
+  width: 100%;
+  height: 75vh;
+  border: 1px solid #ddd;
+}
+
+.manuscripts-empty .glyphicon {
+  font-size: 2.2em;
+  color: #aaa;
+}
+
+/* The progress of a review: under its title (a click opens its steps) and in the lists of reviews. */
+.review-progress {
+  margin: -12px 0 14px;
+  font-size: 13px;
+}
+
+.review-progress-toggle,
+.review-progress-toggle:hover,
+.review-progress-toggle:focus {
+  color: inherit;
+  text-decoration: none;
+}
+
+.review-progress-inline {
+  white-space: nowrap;
+}
+
+.review-progress-bar {
+  display: inline-block;
+  width: 160px;
+  height: 8px;
+  margin: 0 6px 0 0;
+  vertical-align: middle;
+}
+
+.review-progress-cell .review-progress-bar {
+  width: 100px;
+}
+
+.review-progress-value {
+  font-weight: bold;
+}
+
+.review-progress-next {
+  color: #777;
+}
+
+.review-progress-menu {
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 14px;
+  font-size: 13px;
+}
+
+.review-progress-phase {
+  margin: 6px 0 4px;
+}
+
+.review-progress-steps {
+  margin-bottom: 6px;
+}
+
+.review-progress-steps a {
+  display: block;
+  padding: 2px 0;
+  color: inherit;
+}
+
+.review-progress-steps .glyphicon {
+  margin-right: 4px;
+}
+
+.review-progress-help {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #eee;
+  font-size: 12px;
+}
+
+/* Rapid Review Checklist (Planning): each item with its justification; a concession shows its threat. */
+.rapid-checklist-group {
+  margin-top: 20px;
+}
+
+.rapid-checklist-item {
+  margin-bottom: 12px;
+}
+
+.rapid-checklist-item .checkbox {
+  margin-bottom: 2px;
+}
+
+.rapid-checklist-threat {
+  margin: 0 0 4px 20px;
+  font-size: 12px;
+}
+
+.rapid-checklist-item .form-control {
+  margin-left: 20px;
+  width: calc(100% - 20px);
+}
+
+/* Round mode of the study list (rapid reviews). */
+.study-round .form-control {
+  margin-right: 6px;
+}
+
+.study-round-help {
+  display: inline;
+  margin-left: 4px;
+}
+
+/* The lists of the protocol with their codes (RQ1, IC2, QA3, EX01…: services.codes). */
+.item-code {
+  display: inline-block;
+  min-width: 3.2em;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background-color: #eef3f8;
+  color: #31587a;
+  font-size: 12px;
+  font-weight: bold;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.protocol-code {
+  width: 70px;
+  vertical-align: middle !important;
+}
+
+/* Adding or editing a field of the data extraction form: a panel across the table. */
+.extraction-field-form > td {
+  padding-top: 12px !important;
+  padding-bottom: 12px !important;
+  background-color: #f9f9f9;
+}
+
+.extraction-field-form > td.protocol-code {
+  vertical-align: top !important;
+  padding-top: 38px !important;
+}
+
+.extraction-field-form label {
+  font-size: 12px;
+}
+
+.extraction-field-form .form-group {
+  margin-bottom: 10px;
+}
+
+.extraction-field-form .help-block {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+
+#data-extraction-field-description {
+  resize: vertical;
+}
+
+.protocol-order {
+  width: 40px;
+  text-align: center;
+  vertical-align: middle !important;
+}
+
+.protocol-order a {
+  display: block;
+}
+
+.protocol-actions {
+  width: 180px;
+  text-align: right;
+  vertical-align: middle !important;
+  white-space: nowrap;
+}
+
+.protocol-list {
+  margin-bottom: 0;
+}
+
+.protocol-list > thead > tr > th {
+  border-top: 1px solid #ddd;
+}
+
+.criteria-footer {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.criteria-rule {
+  margin: 10px 0 0;
+}
+
+.written-codes .written-kind {
+  white-space: nowrap;
+}
+
+/* The criteria are shorter than the research questions: lower rows, the arrows side by side, smaller buttons. */
+.criteria-list > tbody > tr > td {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.criteria-list .protocol-order {
+  width: 48px;
+  white-space: nowrap;
+}
+
+.criteria-list .protocol-order a {
+  display: inline-block;
+  font-size: 11px;
+}
+
+.criteria-list .protocol-actions {
+  width: 130px;
+}
+

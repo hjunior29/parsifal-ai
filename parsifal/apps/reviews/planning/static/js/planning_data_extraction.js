@@ -1,6 +1,17 @@
 $(function () {
   IS_ADDING_OR_EDITING_FIELD = false;
 
+  // The options box grows with its options: one line each and a free one, 4 to 15 lines
+  var fitOptions = function () {
+    var box = $("#data-extraction-lookup-values");
+    if (box.length) {
+      var lines = box.val().replace(/\n+$/, "").split("\n").length + 1;
+      box.attr("rows", Math.min(Math.max(lines, 4), 15));
+    }
+  };
+
+  $("table#tbl-data-extraction").on("input", "#data-extraction-lookup-values", fitOptions);
+
   $("#btn-add-field").click(function () {
     if (!IS_ADDING_OR_EDITING_FIELD) {
       IS_ADDING_OR_EDITING_FIELD = true;
@@ -12,20 +23,45 @@ $(function () {
         success: function (data) {
           $("#tbl-data-extraction tbody").append(data);
           $("#data-extraction-field-description").focus();
+          fitOptions();
         }
       });
+    }
+  });
+
+  // A select field's options beyond the first 12: shown or hidden again
+  $("table#tbl-data-extraction").on("click", ".js-extraction-values-more", function () {
+    var hidden = $(this).siblings(".extraction-value.hide");
+    if (hidden.length) {
+      hidden.removeClass("hide").addClass("js-extra");
+      $(this).text("show less");
+    }
+    else {
+      $(this).siblings(".js-extra").removeClass("js-extra").addClass("hide");
+      $(this).text($(this).data("more"));
     }
   });
 
   // Hide or show the textarea for lookup values (select one field and select many field)
   $("table#tbl-data-extraction").on("change", "#data-extraction-field-type", function () {
     if ($(this).val() == 'O' || $(this).val() == 'M') {
-      $(".no-select-field").hide();
       $(".select-field").show();
+      fitOptions();
     }
     else {
       $(".select-field").hide();
-      $(".no-select-field").show();
+    }
+  });
+
+  // The description is a single line, even if it wraps: Enter saves the field, Esc cancels it
+  $("table#tbl-data-extraction").on("keydown", "#data-extraction-field-description", function (event) {
+    if (event.keyCode == 13) {
+      $("#btn-save-data-extraction-field").click();
+      return false;
+    }
+    else if (event.keyCode == 27) {
+      $("#btn-cancel-data-extraction-field").click();
+      return false;
     }
   });
 
@@ -96,8 +132,8 @@ $(function () {
     
     $.ajax({
       url: '/reviews/planning/remove_data_extraction_field/',
-      data: {'review-id': review_id, 'field-id': field_id},
-      type: 'get',
+      data: {'review-id': review_id, 'field-id': field_id, "csrfmiddlewaretoken": $("input[name=csrfmiddlewaretoken]").first().val()},
+      type: 'post',
       cache: false,
       beforeSend: function () {
         $(btn).ajaxDisable();
@@ -105,6 +141,7 @@ $(function () {
       success: function (data) {
         $(row).fadeOut(200, function () {
           $(row).remove();
+          renumberCodes($("#tbl-data-extraction tbody"));
         });
       },
       error: function (jqXHR, textStatus, errorThrown) {
@@ -138,6 +175,7 @@ $(function () {
           $(row).hide();
           $(row).after(data);
           $(row).addClass("data-extraction-field-hidden-for-edition");
+          fitOptions();
         },
         complete: function () {
           $(btn).ajaxEnable();
@@ -147,6 +185,7 @@ $(function () {
   });
 
   var manageFieldOrder = function () {
+    renumberCodes($("#tbl-data-extraction tbody"));
     var orders = "";
     $("#tbl-data-extraction tbody tr").each(function () {
       var fieldId = $(this).attr("oid");

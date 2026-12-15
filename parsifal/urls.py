@@ -5,13 +5,10 @@ from django.contrib.sitemaps.views import sitemap
 from django.urls import include, path
 from django.views.generic import RedirectView, TemplateView
 
-from parsifal.apps.activities import views as activities_views
+from parsifal.api.api import api
 from parsifal.apps.authentication import views as auth_views
-from parsifal.apps.blog.sitemaps import BlogSitemap
 from parsifal.apps.core import views as core_views
 from parsifal.apps.core.sitemaps import StaticSitemap
-from parsifal.apps.help.sitemaps import HelpSitemap
-from parsifal.apps.invites import views as invites_views
 from parsifal.apps.reviews import views as reviews_views
 from parsifal.apps.reviews.conducting import views as reviews_conducting_views
 from parsifal.apps.reviews.planning import views as reviews_planning_views
@@ -19,8 +16,6 @@ from parsifal.apps.reviews.reporting import views as reviews_reporting_views
 from parsifal.apps.reviews.settings import views as reviews_settings_views
 
 sitemaps = {
-    "blog": BlogSitemap(),
-    "help": HelpSitemap(),
     "static": StaticSitemap(),
 }
 
@@ -32,32 +27,46 @@ urlpatterns = [
     path("signin/", RedirectView.as_view(pattern_name="login"), name="signin"),
     path("about/", TemplateView.as_view(template_name="core/about.html"), name="about"),
     path("reviews/", include("parsifal.apps.reviews.urls", namespace="reviews")),
-    path("activity/", include("parsifal.apps.activities.urls", namespace="activities")),
-    path("blog/", include("parsifal.apps.blog.urls", namespace="blog")),
-    path("help/", include("parsifal.apps.help.urls", namespace="help")),
     path("library/", include("parsifal.apps.library.urls", namespace="library")),
+    path("docs/", include("parsifal.apps.docs.urls", namespace="docs")),
     path("settings/", include("parsifal.apps.accounts.urls", namespace="settings")),
-    path("review_settings/transfer/", reviews_settings_views.transfer, name="transfer_review"),
     path("admin/", admin.site.urls),
+    path("api/v1/", api.urls),
     path("sitemap.xml", sitemap, {"sitemaps": sitemaps}, name="sitemap"),
     path("robots.txt", TemplateView.as_view(template_name="robots.txt", content_type="text/plain")),
-    path("invites/", invites_views.UserInviteListView.as_view(), name="user_invites"),
-    path("invites/<int:invite_id>/accept/", invites_views.AcceptUserInviteView.as_view(), name="accept_user_invite"),
-    path("invites/<int:invite_id>/reject/", invites_views.RejectUserInviteView.as_view(), name="reject_user_invite"),
-    path("invites/<uuid:code>/", invites_views.InviteDetailView.as_view(), name="invite"),
-    path("<str:username>/following/", activities_views.following, name="following"),
-    path("<str:username>/followers/", activities_views.followers, name="followers"),
     # Review URLs
     path("<str:username>/<str:review_name>/", reviews_views.review, name="review"),
+    path("<str:username>/<str:review_name>/history/", reviews_views.review_history, name="review_history"),
     path("<str:username>/<str:review_name>/settings/", reviews_settings_views.settings, name="settings"),
     path(
-        "<str:username>/<str:review_name>/settings/invites/",
-        include("parsifal.apps.invites.urls", namespace="invites"),
+        "<str:username>/<str:review_name>/settings/access/",
+        reviews_settings_views.ManageAccessView.as_view(),
+        name="manage_access",
+    ),
+    path(
+        "<str:username>/<str:review_name>/settings/codes/",
+        reviews_settings_views.ReviewCodesView.as_view(),
+        name="review_codes",
+    ),
+    path(
+        "<str:username>/<str:review_name>/settings/backups/",
+        reviews_settings_views.ReviewBackupsView.as_view(),
+        name="review_backups",
+    ),
+    path(
+        "<str:username>/<str:review_name>/settings/backups/<int:backup_id>/download/",
+        reviews_settings_views.DownloadReviewBackupView.as_view(),
+        name="download_review_backup",
     ),
     path(
         "<str:username>/<str:review_name>/settings/delete/",
         reviews_settings_views.DeleteReviewView.as_view(),
         name="delete_review",
+    ),
+    path(
+        "<str:username>/<str:review_name>/settings/reset-selection/",
+        reviews_settings_views.ResetSelectionView.as_view(),
+        name="reset_selection",
     ),
     # Planning Phase
     path("<str:username>/<str:review_name>/planning/", reviews_planning_views.planning, name="planning"),
@@ -71,6 +80,11 @@ urlpatterns = [
         "<str:username>/<str:review_name>/planning/extraction/",
         reviews_planning_views.data_extraction_form,
         name="data_extraction_form",
+    ),
+    path(
+        "<str:username>/<str:review_name>/planning/rapid/",
+        reviews_planning_views.rapid_review_checklist,
+        name="rapid_review_checklist",
     ),
     # Conducting Phase
     path("<str:username>/<str:review_name>/conducting/", reviews_conducting_views.conducting, name="conducting"),
@@ -88,6 +102,11 @@ urlpatterns = [
         "<str:username>/<str:review_name>/conducting/studies/",
         reviews_conducting_views.study_selection,
         name="study_selection",
+    ),
+    path(
+        "<str:username>/<str:review_name>/conducting/snowballing/",
+        reviews_conducting_views.snowballing,
+        name="snowballing",
     ),
     path(
         "<str:username>/<str:review_name>/conducting/quality/",
@@ -111,6 +130,16 @@ urlpatterns = [
         name="reporting",
     ),
     path(
+        "<str:username>/<str:review_name>/reporting/threats/",
+        reviews_reporting_views.threats_to_validity,
+        name="threats_to_validity",
+    ),
+    path(
+        "<str:username>/<str:review_name>/reporting/manuscripts/",
+        reviews_reporting_views.manuscripts_page,
+        name="manuscripts",
+    ),
+    path(
         "<str:username>/<str:review_name>/reporting/export/",
         reviews_reporting_views.export,
         name="export",
@@ -129,6 +158,6 @@ if settings.DEBUG:
 
         urlpatterns = [path("__silk__/", include("silk.urls"))] + urlpatterns
 
-    from django.conf.urls.static import static
 
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# MEDIA_ROOT is not served: nothing public is uploaded since profile pictures were removed, and the studies' full
+# texts are kept apart and read through a view that checks the reader is a member of the review.

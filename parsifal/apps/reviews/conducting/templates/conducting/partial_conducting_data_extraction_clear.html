@@ -1,0 +1,38 @@
+{% comment %}
+  Data Extraction's Delete data window: the values with their evidence, or only the evidence, of every study (the
+  Delete data button) or of one (its panel's button, which fills article-id and the title), of the fields checked.
+  The form stays, and so do the ids of its fields.
+{% endcomment %}
+<div class="modal fade" id="clear-extraction" tabindex="-1" role="dialog" aria-labelledby="clear-extraction-title">
+  <div class="modal-dialog" role="document">
+    <form class="modal-content" method="post" action="{% url 'reviews:conducting:clear_data_extraction' %}">
+      {% csrf_token %}
+      <input type="hidden" name="review-id" value="{{ review.id }}">
+      <input type="hidden" name="tab" value="{{ tab }}">
+      <input type="hidden" name="article-id" value="" class="js-clear-article">
+      <div class="modal-header">
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+        <h4 class="modal-title" id="clear-extraction-title">Delete extracted data</h4>
+      </div>
+      <div class="modal-body">
+        <p class="js-clear-scope-all">Of every study of the review.</p>
+        <p class="js-clear-scope-one" style="display: none;">Of the study <strong class="js-clear-title"></strong>.</p>
+        <div class="form-group">
+          <div class="radio"><label><input type="radio" name="what" value="values" checked> The values and their evidence</label></div>
+          <div class="radio"><label><input type="radio" name="what" value="evidence"> Only the evidence; the values stay</label></div>
+        </div>
+        <div class="form-group">
+          <label class="control-label">Of the fields</label>
+          {% for field in extraction_fields %}
+            <div class="checkbox"><label><input type="checkbox" name="field-ids" value="{{ field.id }}" checked> <span class="item-code">{{ field.code }}</span> {{ field.description }}</label></div>
+          {% endfor %}
+        </div>
+        <p class="help-block">The form and its fields stay as they are. A study that loses a value or an evidence goes back to To-do. It cannot be undone.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-danger">Delete</button>
+      </div>
+    </form>
+  </div>
+</div>
