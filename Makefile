@@ -2,10 +2,14 @@ PYTHON ?= python
 # Fly.io apps: put them in .fly.mk (not in git) once, e.g.
 #   FLY_APP = meu-parsifal
 #   LANDING_APP = parsif-al
+#   FLY_ORG = personal       (fly orgs list; needed when you belong to several)
 # or pass them: make fly-update FLY_APP=meu-parsifal.
 -include .fly.mk
 FLY_APP ?=
 LANDING_APP ?=
+FLY_ORG ?=
+# Must match primary_region in deploy/fly.toml (fly platform regions).
+FLY_REGION ?= iad
 FLY_CONFIG ?= deploy/fly.toml
 IMAGE ?= ghcr.io/hjunior29/parsifal-ai
 SETTINGS ?= parsifal.settings.local
@@ -71,8 +75,8 @@ fly-check:
 	@test -n "$(FLY_APP)" || { echo "Set FLY_APP (in .fly.mk, or make $(MAKECMDGOALS) FLY_APP=meu-parsifal)"; exit 1; }
 
 fly-setup: fly-check ## Fly: create the app, its volume and SECRET_KEY, then the first deploy
-	flyctl apps create $(FLY_APP)
-	flyctl volumes create parsifal_data -a $(FLY_APP) -r gru -s 1 -y
+	flyctl apps create $(FLY_APP) $(if $(FLY_ORG),--org $(FLY_ORG))
+	flyctl volumes create parsifal_data -a $(FLY_APP) -r $(FLY_REGION) -s 1 -y
 	flyctl secrets set -a $(FLY_APP) --stage SECRET_KEY="$$(python3 -c 'import secrets; print(secrets.token_urlsafe(50))')"
 	flyctl deploy -c $(FLY_CONFIG) -a $(FLY_APP) --ha=false
 	@echo "Now: make fly-init FLY_APP=$(FLY_APP) USERNAME=<you>"
@@ -122,7 +126,7 @@ landing-check:
 	@test -n "$(LANDING_APP)" || { echo "Set LANDING_APP (in .fly.mk, or make $(MAKECMDGOALS) LANDING_APP=parsif-al)"; exit 1; }
 
 landing-setup: landing-check ## Fly landing: create the app and SECRET_KEY, then the first deploy
-	flyctl apps create $(LANDING_APP)
+	flyctl apps create $(LANDING_APP) $(if $(FLY_ORG),--org $(FLY_ORG))
 	flyctl secrets set -a $(LANDING_APP) --stage SECRET_KEY="$$(python3 -c 'import secrets; print(secrets.token_urlsafe(50))')"
 	flyctl deploy -c deploy/fly.landing.toml -a $(LANDING_APP) --ha=false
 

@@ -8,7 +8,7 @@
 # ephemeral, so every boot starts with an empty database; nobody has an account and sign-up stays closed. With
 # the auto stop the machine sleeps after a few minutes without visits.
 
-primary_region = "gru"
+primary_region = "iad"
 # 256 MB is enough for the cover page; the swap (on disk, free) absorbs the boot.
 swap_size_mb = 512
 

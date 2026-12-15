@@ -3,15 +3,16 @@
 #
 # First time (or `make fly-setup FLY_APP=meu-parsifal`):
 #   fly apps create meu-parsifal                                      # unique name: meu-parsifal.fly.dev
-#   fly volumes create parsifal_data -a meu-parsifal -r gru -s 1 -y
+#   fly volumes create parsifal_data -a meu-parsifal -r iad -s 1 -y
 #   fly secrets set -a meu-parsifal SECRET_KEY=$(python3 -c "import secrets; print(secrets.token_urlsafe(50))")
 #   fly deploy -c deploy/fly.toml -a meu-parsifal --ha=false          # one machine only: the database is SQLite
 #   then create the administrator: make fly-init FLY_APP=meu-parsifal USERNAME=alice
 #
 # Updating: make fly-update FLY_APP=meu-parsifal (pulls the newest image; migrations run on boot, after a backup).
-# The region (gru, São Paulo) must be the volume's and primary_region's.
+# The region must be the volume's and primary_region's. iad (Virginia) is the closest to Brazil since Fly.io
+# deprecated gru (São Paulo) for new resources (fly platform regions lists the current ones).
 
-primary_region = "gru"
+primary_region = "iad"
 # Swap on the machine's disk (free): room for a large import or export without paying for more memory.
 swap_size_mb = 512
 

@@ -100,7 +100,7 @@ With [`flyctl`](https://fly.io/docs/flyctl/install/) installed and logged in
 
 ```bash
 printf 'FLY_APP = meu-parsifal\nLANDING_APP = parsif-al\n' > .fly.mk   # once: the Makefile reads it (not in git)
-make fly-setup                    # app, 1 GB volume in gru, SECRET_KEY, first deploy
+make fly-setup                    # app, 1 GB volume in iad, SECRET_KEY, first deploy
 make fly-init USERNAME=alice      # administrator (password printed) + CLI token
 ```
 
@@ -111,6 +111,10 @@ Without `.fly.mk`, pass `FLY_APP=...` to each command.
   <app>`, then `fly secrets set -a <app> ALLOWED_HOSTS=parsifal.example.org
   CSRF_TRUSTED_ORIGINS=https://parsifal.example.org`.
 - One machine only (`--ha=false`): SQLite lives on one volume.
+- Region `iad` (Virginia): Fly.io deprecated `gru` (São Paulo) for new
+  resources, and iad is the closest of the current ones (`fly platform regions`).
+  Change it with `FLY_REGION` and `primary_region` together.
+- Several Fly organizations: add `FLY_ORG = <slug>` to `.fly.mk` (`fly orgs list`).
 - Backups: Fly keeps daily snapshots of the volume (`snapshot_retention`, 5
   days); `make fly-backup FLY_APP=...` downloads a full backup to `./backups/`.
 - The password-reset links show up in `make fly-logs FLY_APP=...`.
