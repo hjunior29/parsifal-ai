@@ -1,15 +1,22 @@
 import json
+import re
 
 from parsifal_cli import cli
 from parsifal_cli.operations import OPERATIONS
 from tests.conftest import invoke
 
 
+def plain(text):
+    """Help text without colours, panel borders or line breaks (Rich wraps and colours it, e.g. in CI)."""
+    text = re.sub(r"\x1b\[[0-9;]*m", "", text)
+    return " ".join(re.sub(r"[│╭╮╰╯─]", " ", text).split())
+
+
 def test_every_command_has_help(runner):
     for op in OPERATIONS:
         result = runner.invoke(cli.app, [*op.group, op.command, "--help"])
         assert result.exit_code == 0, (op.cli_name, result.output)
-        assert op.summary.split(".")[0][:30] in result.output
+        assert plain(op.summary.split(".")[0][:30]) in plain(result.output)
 
 
 def test_me_prints_json(runner, fake_api):

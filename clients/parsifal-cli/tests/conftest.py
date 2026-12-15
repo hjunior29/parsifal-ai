@@ -57,7 +57,8 @@ def fake_api(monkeypatch, tmp_path):
 
 @pytest.fixture
 def runner():
-    return CliRunner()
+    # Plain, wide output whatever the environment (CI forces colours and an 80-column terminal on Rich).
+    return CliRunner(env={"NO_COLOR": "1", "FORCE_COLOR": None, "TTY_COMPATIBLE": None, "COLUMNS": "200"})
 
 
 def invoke(runner, args, **kwargs):
