@@ -114,3 +114,9 @@ venv.bak/
 
 # Backups downloaded by make fly-backup
 backups/
+
+# Built into the Docker image (Dockerfile)
+/seed.sqlite3
+
+# Local Fly.io app names for the Makefile
+.fly.mk

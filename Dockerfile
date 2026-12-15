@@ -27,6 +27,13 @@ COPY . .
 # Static files are collected into the image (served by WhiteNoise); the data directory is a volume.
 RUN SECRET_KEY=build-only python manage.py collectstatic --noinput && mkdir -p /data
 
+# An empty database already migrated (with the default sources): a data directory without a database starts from a
+# copy of it instead of running every migration, so a fresh boot (the landing, a new instance) takes a second.
+RUN SECRET_KEY=build-only PARSIFAL_DATA_DIR=/tmp/seed sh -c '\
+      python manage.py migrate --noinput -v0 && python manage.py load_default_sources -v0 && \
+      python -c "import sqlite3; c = sqlite3.connect(\"/tmp/seed/parsifal.sqlite3\"); c.execute(\"PRAGMA wal_checkpoint(TRUNCATE)\"); c.execute(\"PRAGMA journal_mode=DELETE\"); c.close()" && \
+      mv /tmp/seed/parsifal.sqlite3 /app/seed.sqlite3' && rm -rf /tmp/seed
+
 VOLUME ["/data"]
 EXPOSE 8000
 

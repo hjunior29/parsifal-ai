@@ -6,7 +6,7 @@
 #             multi-arch (amd64, arm64), tagged X.Y.Z, X.Y and latest
 #   release → GitHub Release with generated notes
 #   fly     → optional: deploys the new image to Fly.io when the repository has the variable FLY_APPS
-#             (app names separated by spaces) and the secret FLY_API_TOKEN (fly tokens create deploy -a <app>)
+#             ("app" or "app:config", separated by spaces) and the secret FLY_API_TOKEN (fly tokens create deploy -a <app>)
 
 name: Release
 
@@ -120,7 +120,10 @@ jobs:
           IMAGE: ghcr.io/${{ github.repository }}:${{ github.ref_name }}
         run: |
           IMAGE="${IMAGE/:v/:}"
-          for app in ${{ vars.FLY_APPS }}; do
-            echo "Deploying $IMAGE to $app"
-            flyctl deploy -c deploy/fly.toml -a "$app" --ha=false --image "$IMAGE"
+          # FLY_APPS: "app" (deploy/fly.toml) or "app:config", e.g. "meu-parsifal parsif-al:deploy/fly.landing.toml"
+          for entry in ${{ vars.FLY_APPS }}; do
+            app="${entry%%:*}"; config="deploy/fly.toml"
+            case "$entry" in *:*) config="${entry#*:}" ;; esac
+            echo "Deploying $IMAGE to $app ($config)"
+            flyctl deploy -c "$config" -a "$app" --ha=false --image "$IMAGE"
           done

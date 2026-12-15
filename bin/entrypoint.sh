@@ -12,6 +12,11 @@ cd "$(dirname "$0")/.."
 
 case "$1" in
   serve)
+    # No database yet (a new instance, or the landing's ephemeral disk): start from the image's migrated empty one.
+    DB_FILE="${PARSIFAL_DATA_DIR:-./data}/parsifal.sqlite3"
+    if [ -z "${DATABASE_URL:-}" ] && [ -f seed.sqlite3 ] && [ ! -e "$DB_FILE" ]; then
+      mkdir -p "$(dirname "$DB_FILE")" && cp seed.sqlite3 "$DB_FILE"
+    fi
     # Migrations only when some are waiting (an ordinary boot skips them: a stopped Fly.io machine wakes up faster),
     # with a backup first when the database has data already.
     if ! python manage.py migrate --check >/dev/null 2>&1; then

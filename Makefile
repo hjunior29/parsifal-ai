@@ -1,13 +1,18 @@
 PYTHON ?= python
-# Fly.io app to act on: make fly-update FLY_APP=meu-parsifal (or export FLY_APP once).
+# Fly.io apps: put them in .fly.mk (not in git) once, e.g.
+#   FLY_APP = meu-parsifal
+#   LANDING_APP = parsif-al
+# or pass them: make fly-update FLY_APP=meu-parsifal.
+-include .fly.mk
 FLY_APP ?=
+LANDING_APP ?=
 FLY_CONFIG ?= deploy/fly.toml
 IMAGE ?= ghcr.io/hjunior29/parsifal-ai
 SETTINGS ?= parsifal.settings.local
 
 .PHONY: help build test cli-test run init backup docker-build docker-up docker-init docker-logs docker-update release \
         fly-setup fly-init fly-update fly-migrate fly-restart fly-stop fly-start fly-status fly-logs fly-ssh \
-        fly-manage fly-backup fly-wake
+        fly-manage fly-backup fly-wake landing-setup landing-update
 
 build:
 	isort parsifal clients
@@ -63,7 +68,7 @@ release:
 
 # ── Fly.io (see doc/16-self-hosting.md, "Option C") ──────────────────────────
 fly-check:
-	@test -n "$(FLY_APP)" || { echo "Set FLY_APP, e.g. make $(MAKECMDGOALS) FLY_APP=meu-parsifal"; exit 1; }
+	@test -n "$(FLY_APP)" || { echo "Set FLY_APP (in .fly.mk, or make $(MAKECMDGOALS) FLY_APP=meu-parsifal)"; exit 1; }
 
 fly-setup: fly-check ## Fly: create the app, its volume and SECRET_KEY, then the first deploy
 	flyctl apps create $(FLY_APP)
@@ -111,6 +116,18 @@ fly-backup: fly-check fly-wake ## Fly: take a backup on the volume and download 
 	flyctl ssh console -a $(FLY_APP) -C "/app/bin/entrypoint.sh manage backup --output /data/backups/download.tar.gz"
 	flyctl ssh sftp get -a $(FLY_APP) /data/backups/download.tar.gz "backups/$(FLY_APP)-$$(date +%Y%m%d-%H%M%S).tar.gz"
 	flyctl ssh console -a $(FLY_APP) -C "rm -f /data/backups/download.tar.gz"
+
+# ── Fly.io landing (deploy/fly.landing.toml: the cover page, no volume) ─────
+landing-check:
+	@test -n "$(LANDING_APP)" || { echo "Set LANDING_APP (in .fly.mk, or make $(MAKECMDGOALS) LANDING_APP=parsif-al)"; exit 1; }
+
+landing-setup: landing-check ## Fly landing: create the app and SECRET_KEY, then the first deploy
+	flyctl apps create $(LANDING_APP)
+	flyctl secrets set -a $(LANDING_APP) --stage SECRET_KEY="$$(python3 -c 'import secrets; print(secrets.token_urlsafe(50))')"
+	flyctl deploy -c deploy/fly.landing.toml -a $(LANDING_APP) --ha=false
+
+landing-update: landing-check ## Fly landing: deploy the newest released image
+	flyctl deploy -c deploy/fly.landing.toml -a $(LANDING_APP) --ha=false --image $(IMAGE):$(or $(TAG),latest)
 
 help: ## This help
 	@grep -hE '^[a-zA-Z0-9._ -]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'

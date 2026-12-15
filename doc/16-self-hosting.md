@@ -99,9 +99,12 @@ With [`flyctl`](https://fly.io/docs/flyctl/install/) installed and logged in
 (`fly auth login`), from this repository:
 
 ```bash
-make fly-setup FLY_APP=meu-parsifal              # app, 1 GB volume in gru, SECRET_KEY, first deploy
-make fly-init  FLY_APP=meu-parsifal USERNAME=alice   # administrator (password printed) + CLI token
+printf 'FLY_APP = meu-parsifal\nLANDING_APP = parsif-al\n' > .fly.mk   # once: the Makefile reads it (not in git)
+make fly-setup                    # app, 1 GB volume in gru, SECRET_KEY, first deploy
+make fly-init USERNAME=alice      # administrator (password printed) + CLI token
 ```
+
+Without `.fly.mk`, pass `FLY_APP=...` to each command.
 
 - `https://<app>.fly.dev` works with no configuration (the settings read
   `FLY_APP_NAME`). For a custom domain: `fly certs add parsifal.example.org -a
@@ -114,6 +117,27 @@ make fly-init  FLY_APP=meu-parsifal USERNAME=alice   # administrator (password p
 - Any management command: `make fly-manage FLY_APP=... CMD="changepassword alice"`.
 - The commands that need the machine (`fly-init`, `fly-manage`, `fly-backup`,
   `fly-ssh`) start it first if it is stopped.
+
+### A landing on Fly.io
+
+[`deploy/fly.landing.toml`](../deploy/fly.landing.toml) serves the cover page
+for visitors from the same image: 256 MB, **no volume** (each boot starts with
+an empty database, nobody has an account), auto stop. A fresh boot copies the
+migrated empty database built into the image (`/app/seed.sqlite3`) instead of
+running every migration, so it takes about a second.
+
+```bash
+make landing-setup                # app, SECRET_KEY, first deploy
+make landing-update               # newest image
+```
+
+### Custom domains
+
+```bash
+fly certs add app.parsifal.example.org -a meu-parsifal     # prints the DNS records to create
+fly secrets set -a meu-parsifal ALLOWED_HOSTS=app.parsifal.example.org \
+  CSRF_TRUSTED_ORIGINS=https://app.parsifal.example.org
+```
 
 ## Updating
 
@@ -135,14 +159,16 @@ as `3.0.1`, `3.0` and `latest`, and opens a GitHub Release.
 **2. Update the instance:**
 
 ```bash
-make fly-update FLY_APP=meu-parsifal              # Fly.io: newest image (TAG=3.0.0 for an older one)
+make fly-update                                   # Fly.io: newest image (TAG=3.0.0 for an older one)
+make landing-update                               # Fly.io landing
 make docker-update                                # Docker: docker compose pull && up -d
 git pull && pip install -r requirements/production.txt && sudo systemctl restart parsifal   # native
 ```
 
 To skip step 2 on Fly.io, let the release deploy it: in the repository's
 *Settings → Secrets and variables → Actions*, add the variable `FLY_APPS`
-(app names separated by spaces) and the secret `FLY_API_TOKEN`
+(`meu-parsifal parsif-al:deploy/fly.landing.toml`: an app, or app:config) and
+the secret `FLY_API_TOKEN`
 (`fly tokens create deploy -a meu-parsifal`, or an organization token for
 several apps). From then on `make release` publishes **and** updates.
 
