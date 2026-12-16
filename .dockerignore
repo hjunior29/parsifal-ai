@@ -18,3 +18,4 @@ clients
 coverage.xml
 htmlcov
 backups
+.fly-ship.toml

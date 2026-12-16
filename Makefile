@@ -95,8 +95,10 @@ fly-update: fly-check ## Fly: deploy the newest released image (TAG=X.Y.Z for a 
 # registry.fly.io/$(FLY_APP):vX.Y.Z, which landing-ship deploys too.
 fly-ship: fly-check ## Fly: build this checkout on Fly.io (no GitHub Actions) and deploy it, VERSION=X.Y.Z
 	@test -n "$(VERSION)" || { echo "Usage: make fly-ship VERSION=X.Y.Z"; exit 1; }
-	flyctl deploy -c $(FLY_CONFIG) -a $(FLY_APP) --ha=false --remote-only --dockerfile Dockerfile \
-		--build-arg PARSIFAL_VERSION=$(VERSION) --image-label v$(VERSION)
+	@# A copy of the config without its [build] image (GHCR's), so that Fly.io builds the Dockerfile instead.
+	sed '/^\[build\]/,/^$$/d' $(FLY_CONFIG) > .fly-ship.toml
+	flyctl deploy . -c .fly-ship.toml -a $(FLY_APP) --ha=false --remote-only --dockerfile Dockerfile \
+		--build-arg PARSIFAL_VERSION=$(VERSION) --image-label v$(VERSION); status=$$?; rm -f .fly-ship.toml; exit $$status
 
 fly-migrate: fly-check fly-wake ## Fly: run waiting migrations now (the boot already does it, after a backup)
 	flyctl ssh console -a $(FLY_APP) -C "/app/bin/entrypoint.sh manage migrate --noinput"

@@ -120,3 +120,4 @@ backups/
 
 # Local Fly.io app names for the Makefile
 .fly.mk
+.fly-ship.toml
