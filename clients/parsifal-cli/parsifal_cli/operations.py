@@ -88,10 +88,19 @@ ARTICLE_SELECTION = (
     B("all_matching", BOOL, help="Every study that matches the --match-* filters (every study when none is given)."),
     B("match_source_id", INT, help="With --all-matching: only this source's studies."),
     B("match_status", help="With --all-matching: only studies with this status (U, A, R or D)."),
-    B("match_q", help="With --all-matching: only studies whose title, DOI or BibTeX key contains this."),
+    B(
+        "match_q",
+        help="With --all-matching: only studies whose title, DOI, BibTeX key, authors, keywords or abstract "
+        "contains this.",
+    ),
     B("match_starred", BOOL, help="With --all-matching: only starred studies."),
     B("match_stage", help="With --all-matching (rapid reviews): only the studies of this round."),
     B("match_stage_state", help="With --all-matching and --match-stage: pending or decided (by you) at the round."),
+    B(
+        "match_filters",
+        help="With --all-matching: the other filters of `article list`, as a query string, e.g. "
+        "'status=U&full_text=no' or 'criteria=E&decided_by=3'.",
+    ),
 )
 
 ARTICLE_FIELDS = (
@@ -1194,8 +1203,11 @@ OPERATIONS = (
         (
             REVIEW,
             Q("source_id", INT),
-            Q("status", help="U, A, R or D."),
-            Q("q", help="Search the title, DOI and BibTeX key (contains, ignoring case)."),
+            Q("status", help="U, A, R or D; several separated by commas (U,R)."),
+            Q(
+                "q",
+                help="Search the title, DOI, BibTeX key, authors, keywords and abstract (contains, ignoring case).",
+            ),
             Q("finished_data_extraction", BOOL),
             Q("starred", BOOL, help="Only the starred studies (--no-starred: the others)."),
             Q(
@@ -1203,6 +1215,25 @@ OPERATIONS = (
                 help="Rapid reviews: only the studies of this screening round (title, title_abstract, full_text).",
             ),
             Q("stage_state", help="With --stage: pending (not decided by you at the round yet) or decided."),
+            Q("criteria", help="Criterion ids, I (any inclusion), E (any exclusion) or none, separated by commas."),
+            Q("full_text", help="yes: with a PDF; no: without one."),
+            Q("abstract", help="yes or no: with or without an abstract."),
+            Q("doi", help="yes or no: with or without a DOI."),
+            Q("comments", help="yes or no: with or without comments."),
+            Q("year_from", INT, help="Published in this year or later."),
+            Q("year_to", INT, help="Published in this year or before."),
+            Q("document_type", help="Document types separated by | (none: without one)."),
+            Q("language", help="Languages separated by | (none: without one)."),
+            Q("journal", help="The journal contains this (ignoring case)."),
+            Q("origin", help="search (imported from a source) or snowballing."),
+            Q("ai", help="screened (an AI run answered about it) or unscreened."),
+            Q("ai_min", INT, help="AI relevance at least this percent (0-100)."),
+            Q("ai_max", INT, help="AI relevance at most this percent (0-100)."),
+            Q("decided_by", help="User ids (`member list`), separated by commas: decided by any of them."),
+            Q("pending_for", help="User ids: not decided by any of them yet."),
+            Q("included_by", help="User ids: accepted by any of them."),
+            Q("excluded_by", help="User ids: rejected by any of them."),
+            Q("conflict", help="yes: the reviewers disagree (accept and reject at the same stage)."),
             Q(
                 "order",
                 help="A column: title (default), ai_score (most likely relevant first), star, bibtex_key, author, "

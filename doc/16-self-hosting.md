@@ -181,6 +181,7 @@ Day-to-day on Fly.io (`make help` lists them):
 | Command | What it does |
 |---------|--------------|
 | `make fly-update` | deploy the newest image: backup, migrations, restart |
+| `make fly-ship VERSION=X.Y.Z` · `make landing-ship VERSION=X.Y.Z` | without GitHub Actions: build this checkout on Fly.io's remote builder and deploy it (the landing reuses that image, `registry.fly.io/<FLY_APP>:vX.Y.Z`) |
 | `make fly-migrate` | run waiting migrations now |
 | `make fly-restart` | restart the machine |
 | `make fly-stop` / `make fly-start` | turn it off now / on now |

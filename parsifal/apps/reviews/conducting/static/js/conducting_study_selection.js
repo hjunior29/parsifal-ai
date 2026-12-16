@@ -33,23 +33,84 @@ $(function () {
     $("#modal-add-article").modal('show');
   });
 
-  /* The study list of the open tab comes a page at a time: what "Show", the search and the star ask for, in the order
-     of the heading clicked, is sent to the server, which sends back that page of the list and its pager. */
+  /* The filters of the list (its chips), as query parameters: only the chips shown, and only those with a value. */
+  function filterParams() {
+    var params = {};
+    $(".source-tab-content .js-filter-chip.is-active").each(function () {
+      var chip = $(this);
+      var key = chip.attr("data-key");
+      switch (chip.attr("data-kind")) {
+        case "multi":
+          var values = chip.find("input[type=checkbox]:checked").map(function () { return this.value; }).get();
+          if (values.length) { params[key] = values.join(chip.attr("data-separator") || ","); }
+          break;
+        case "choice":
+          params[key] = chip.find("select").val();
+          break;
+        case "range":
+          var low = $.trim(chip.find(".js-low").val()), high = $.trim(chip.find(".js-high").val());
+          if (low !== "") { params[chip.attr("data-low")] = low; }
+          if (high !== "") { params[chip.attr("data-high")] = high; }
+          break;
+        case "text":
+          var text = $.trim(chip.find("input").val());
+          if (text) { params[key] = text; }
+          break;
+        case "flag":
+          params[key] = "yes";
+          break;
+      }
+    });
+    return params;
+  }
+
+  /* The filters, search and star go to the address bar too: a reload, or the link, opens the list as it is. */
+  var URL_KEYS = ["q", "starred", "status", "criteria", "full_text", "abstract", "doi", "comments", "year_from",
+    "year_to", "document_type", "language", "journal", "origin", "ai", "ai_min", "ai_max", "decided_by",
+    "pending_for", "included_by", "excluded_by", "conflict"];
+
+  function urlFilters() {
+    var params = {};
+    var search = new URLSearchParams(window.location.search);
+    $.each(URL_KEYS, function (i, key) {
+      if (search.get(key)) { params[key] = search.get(key); }
+    });
+    return params;
+  }
+
+  function saveFilters(state) {
+    var search = new URLSearchParams(window.location.search);
+    $.each(URL_KEYS, function (i, key) {
+      if (state[key]) { search.set(key, state[key]); } else { search.delete(key); }
+    });
+    var query = search.toString();
+    window.history.replaceState(null, "", window.location.pathname + (query ? "?" + query : "") + window.location.hash);
+  }
+
+  /* The list's filters, search and star: from the open tab, or (the first load) from the address bar. */
+  function currentFilters() {
+    var content = $(".source-tab-content");
+    if (!content.find(".js-study-filters").length) { return urlFilters(); }
+    return $.extend({
+      'q': $.trim(content.find(".js-article-search").val() || ""),
+      'starred': content.find(".js-starred-filter").hasClass("active") ? "1" : ""
+    }, filterParams());
+  }
+
+  /* The study list of the open tab comes a page at a time: what the filters, the search and the star ask for, in the
+     order of the heading clicked, is sent to the server, which sends back that page of the list and its pager. */
   function listState(changes) {
     var content = $(".source-tab-content");
     var list = content.find(".js-article-list");
     return $.extend({
       'review-id': $("#review-id").val(),
       'source-id': list.attr("data-source-id"),
-      'status': content.find("input[name=filter]:checked").val() || "ALL",
-      'q': $.trim(content.find(".js-article-search").val() || ""),
-      'starred': content.find(".js-starred-filter").hasClass("active") ? "1" : "",
       'round': currentRound(),
       'round-state': currentRound() ? (content.find(".js-round-state").val() || "") : "",
       'order': list.attr("data-order") || "",
       'page': list.attr("data-page") || 1,
       'part': 'list'
-    }, changes || {});
+    }, currentFilters(), changes || {});
   }
 
   /* The screening round of the list (rapid reviews; "" every study): a status given in it is also the reviewer's
@@ -64,9 +125,11 @@ $(function () {
   function loadList(changes, done) {
     var container = $(".source-tab-content .source-articles");
     if (listRequest) { listRequest.abort(); }
+    var state = listState(changes);
+    saveFilters(state);
     listRequest = $.ajax({
       url: '/reviews/conducting/source_articles/',
-      data: listState(changes),
+      data: state,
       type: 'get',
       cache: false,
       beforeSend: function () { container.addClass("list-reloading"); },
@@ -115,7 +178,7 @@ $(function () {
 
     $.ajax({
       url: '/reviews/conducting/source_articles/',
-      data: { 'review-id': $("#review-id").val(), 'source-id': source_id },
+      data: $.extend({ 'review-id': $("#review-id").val(), 'source-id': source_id }, currentFilters()),
       type: 'get',
       cache: false,
       beforeSend: function () {
@@ -529,10 +592,58 @@ $(function () {
     }
   });
 
-  /* "Show", the search (title, DOI or BibTeX key) and the star filter the whole list, on the server: the list comes
-     again from its first page, with nothing selected. */
-  $(".source-tab-content").on("click", "input[name=filter]", function () {
-    loadList({'page': 1});
+  /* The filters, the search (title, DOI, BibTeX key, authors, keywords, abstract) and the star filter the whole list,
+     on the server: the list comes again from its first page, with nothing selected. */
+  var filterTimer = null;
+  function filtersChanged(delay) {
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(function () { loadList({'page': 1}); }, delay || 0);
+  }
+
+  function syncFilterMenu() {
+    $(".source-tab-content .js-filter-menu a[data-key]").each(function () {
+      var active = $(".source-tab-content .js-filter-chip[data-key=" + $(this).attr("data-key") + "]").hasClass("is-active");
+      $(this).closest("li").toggleClass("disabled", active);
+    });
+  }
+
+  $(".source-tab-content").on("click", ".js-filter-menu a[data-key]", function (event) {
+    event.preventDefault();
+    if ($(this).closest("li").hasClass("disabled")) { return; }
+    var chip = $(".source-tab-content .js-filter-chip[data-key=" + $(this).attr("data-key") + "]");
+    chip.addClass("is-active").insertBefore($(this).closest(".btn-group"));
+    syncFilterMenu();
+    chip.find("input, select").first().focus();
+    // Shown with a value already (a select, a flag): it filters now; checkboxes and numbers wait for a value.
+    if (chip.attr("data-kind") === "choice" || chip.attr("data-kind") === "flag") { filtersChanged(); }
+  });
+
+  function resetChip(chip) {
+    chip.removeClass("is-active");
+    chip.find("input[type=checkbox]").prop("checked", false);
+    chip.find("input[type=number], input[type=text]").val("");
+    chip.find("select").each(function () { this.selectedIndex = 0; });
+  }
+
+  $(".source-tab-content").on("click", ".js-remove-filter", function () {
+    resetChip($(this).closest(".js-filter-chip"));
+    syncFilterMenu();
+    filtersChanged();
+  });
+
+  $(".source-tab-content").on("click", ".js-clear-filters", function (event) {
+    event.preventDefault();
+    $(".source-tab-content .js-filter-chip.is-active").each(function () { resetChip($(this)); });
+    syncFilterMenu();
+    filtersChanged();
+  });
+
+  $(".source-tab-content").on("change", ".js-filter-chip input[type=checkbox], .js-filter-chip select", function () {
+    filtersChanged();
+  });
+
+  $(".source-tab-content").on("input", ".js-filter-chip input[type=number], .js-filter-chip input[type=text]", function () {
+    filtersChanged(400);
   });
 
   $(".source-tab-content").on("change", ".js-round, .js-round-state", function () {
@@ -594,12 +705,9 @@ $(function () {
     var matching = selectingMatching;
     if (matching) {
       var state = listState();
-      $.extend(data, {
+      $.extend(data, currentFilters(), {
         'select-all': 'filter',
-        'source-id': state['source-id'],
-        'status': state['status'],
-        'q': state['q'],
-        'starred': state['starred']
+        'source-id': state['source-id']
       });
     }
 

@@ -47,6 +47,7 @@ from parsifal.apps.reviews.services import (
     snowballing as snowballing_service,
     studies,
     study_columns,
+    study_filters,
 )
 
 
@@ -686,10 +687,13 @@ COLUMN_ORDERS = {"ai_relevance": "ai_score"}
 
 
 def _study_list_filters(review, params):
-    """The study list's source tab (an unsaved Source: every source), status (ALL: any), search and star."""
+    """
+    The study list's source tab (an unsaved Source: every source), its filters (``study_filters``: status, criteria,
+    full text…), search and star.
+    """
     source_id = params.get("source-id")
     source = Source() if source_id in (None, "", "None") else get_object_or_404(review.sources, pk=source_id)
-    return source, params.get("status") or "ALL", params.get("q", "").strip(), params.get("starred") == "1"
+    return source, study_filters.parse(params), params.get("q", "").strip(), params.get("starred") == "1"
 
 
 def _round(review, params):
@@ -707,20 +711,24 @@ def _round(review, params):
 @login_required
 def source_articles(request):
     """
-    The study list of a source's tab (``source-id``; ``None``: every source), a page at a time: the studies with a
-    status (``status``: U, A, R or D; ``ALL``, every status), that match ``q`` (title, DOI or BibTeX key), only the
-    starred ones (``starred=1``), in ``order`` (a column; a leading "-" reverses it). ``part=list`` sends only the
-    table and its pager: another page, filter or order.
+    The study list of a source's tab (``source-id``; ``None``: every source), a page at a time: the studies that
+    pass its filters (``study_filters``: ``status`` U, A, R or D — several, ``U,R`` —, ``criteria``, ``full_text``…),
+    match ``q`` (title, DOI, BibTeX key, authors, keywords or abstract), only the starred ones (``starred=1``), in
+    ``order`` (a column; a leading "-" reverses it). ``part=list`` sends only the table and its pager: another page,
+    filter or order.
     """
     review = get_object_or_404(Review, pk=request.GET.get("review-id"))
-    source, status, query, starred = _study_list_filters(review, request.GET)
+    try:
+        source, filters, query, starred = _study_list_filters(review, request.GET)
+    except DomainError as error:
+        return HttpResponseBadRequest(str(error))
     stage, stage_state = _round(review, request.GET)
     order = request.GET.get("order") or "title"
     try:
         articles = studies.list_articles(
             review,
             source_id=source.pk,
-            status=None if status == "ALL" else status,
+            filters=filters,
             query=query,
             starred=True if starred else None,
             order=order,
@@ -744,7 +752,7 @@ def source_articles(request):
         "columns": columns,
         "headings": headings,
         "order": order,
-        "filtered": status != "ALL" or bool(query) or starred or bool(stage),
+        "filtered": bool(filters) or bool(query) or starred or bool(stage),
         "round": stage,
         "criteria_codes": _criteria_codes(review),
         **_paginate(request, articles, "studies_per_page"),
@@ -753,6 +761,10 @@ def source_articles(request):
         return render(request, "conducting/partial_conducting_articles_list.html", context)
     in_source = review.article_set.filter(source_id=source.pk) if source.pk else review.article_set
     context["starred_count"] = in_source.filter(starred_at__isnull=False).count()
+    context["starred"] = starred
+    context["query"] = query
+    context["filters"] = filters
+    context["filter_chips"] = study_filters.chips(filters, study_filters.options(review))
     return render(request, "conducting/partial_conducting_articles.html", context)
 
 
@@ -1556,18 +1568,18 @@ def quality_assessment_summary(request):
 def _multiple_articles_action(request, status=None):
     """
     The Action of the study list on the studies checked (``article_ids``, "1|2|3"), or with ``select-all=filter`` on
-    every study of the list: its source tab, status, search and star, every page.
+    every study of the list: its source tab, filters, search and star, every page.
     """
     try:
         review = request.review
         stage, stage_state = _round(review, request.POST)
         if request.POST.get("select-all") == "filter":
-            source, list_status, query, starred = _study_list_filters(review, request.POST)
+            source, filters, query, starred = _study_list_filters(review, request.POST)
             article_ids = studies.selected_ids(
                 review,
                 all_matching=True,
                 source_id=source.pk,
-                status=None if list_status == "ALL" else list_status,
+                filters=filters,
                 query=query,
                 starred=True if starred else None,
                 stage=stage,

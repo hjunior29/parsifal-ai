@@ -100,8 +100,13 @@ K 6.2.2 "study selection process": multi-stage, titles/abstracts first then
 full text; K 6.2.3 reliability with two assessors.
 
 - Tabs per source list articles (`source_articles`), a page at a time (25 by
-  default, up to 100; the size is kept in the session): "Show", the search
-  and the star filter, and the headings sort, the whole list on the server.
+  default, up to 100; the size is kept in the session): the filters (chips
+  added from "+ Filter", `services.study_filters`: status, criterion, full
+  text, abstract, DOI, comments, year, document type, language, journal,
+  origin, reviewers' decisions and disagreement, AI screening and relevance;
+  chips AND, values in a chip OR), the search (title, DOI, BibTeX key,
+  authors, keywords, abstract) and the star filter, and the headings sort, the
+  whole list on the server; the filters are kept in the address bar.
   Clicking opens a modal (`article_details`) with the full record, `status`,
   `selection_criteria` (reason) and `comments`; keyboard navigation and the
   modal's Previous/Next go on to the next page at its ends.

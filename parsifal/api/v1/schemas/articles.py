@@ -136,10 +136,12 @@ class ArticlesIn(Schema):
     all_matching: bool = False
     match_source_id: int | None = None
     match_status: str | None = None  # U, A, R or D
-    match_q: str | None = None  # title, DOI or BibTeX key
+    match_q: str | None = None  # title, DOI, BibTeX key, authors, keywords or abstract
     match_starred: bool | None = None
     match_stage: str | None = None  # rapid reviews: the studies of this screening round
     match_stage_state: str | None = None  # pending or decided (by the caller) at that round
+    # The other filters of the study list, as a query string: "full_text=no&criteria=E" (see GET .../articles).
+    match_filters: str | None = None
 
 
 class StatusIn(ArticlesIn):

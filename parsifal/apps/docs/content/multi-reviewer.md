@@ -54,7 +54,34 @@ returns each study in full (with its id), so `decision article --article ID`
 does the same from the CLI.
 
 To find a study in the list, the search box next to *Action* filters it by
-title, DOI or BibTeX key (`article list --q` in the CLI, `q` in the API).
+title, DOI, BibTeX key, authors, keywords or abstract (`article list --q` in
+the CLI, `q` in the API).
+
+### Filters
+
+Below *Action*, **+ Filter** adds a filter to the list as a chip; × removes
+it and **Clear filters** removes them all. The chips combine: each one
+narrows the list (and), and the values ticked in one chip widen it (or).
+For example, *Status: Unclassified* with *Full text (PDF): missing* lists the
+studies still to screen whose PDF is not uploaded yet.
+
+| Group | Filters |
+|-------|---------|
+| Selection | status (several), criterion (one, *any inclusion*, *any exclusion* or *none*), reviewers disagree |
+| Study | full text (PDF), abstract, DOI, comments, year (from–to), document type, language, journal, origin (imported or snowballing) |
+| Reviewers | decided by, not decided by, accepted by, rejected by (people and agents) |
+| AI | screened or not, AI relevance (from–to, %) |
+
+The filters, the search and the star go to the address bar: a reload, a
+bookmark or the link keeps them, and they stay as you change source tabs.
+Selecting every study of the list (check the page, then *Select all
+matching*) applies an *Action* to every study the filters keep, on every
+page.
+
+The API and the CLI take the same filters: `article list --status U
+--full-text no`, `--criteria E`, `--decided-by 3`… (see `parsifal article list
+--help`), and the bulk actions `--all-matching --match-filters
+'status=U&full_text=no'`.
 
 ## Consolidating
 

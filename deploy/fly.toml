@@ -1,5 +1,6 @@
 # Parsifal on Fly.io: one machine, the SQLite database and the PDFs on a volume, stopped while nobody uses it.
-# The image is built by GitHub Actions (.github/workflows/release.yml) and only pulled here: nothing is built on Fly.
+# The image is built by GitHub Actions (.github/workflows/release.yml) and only pulled here; or, without spending
+# Actions minutes, built on Fly.io's remote builder from a checkout: make fly-ship VERSION=X.Y.Z.
 #
 # First time (or `make fly-setup FLY_APP=meu-parsifal`):
 #   fly apps create meu-parsifal                                      # unique name: meu-parsifal.fly.dev

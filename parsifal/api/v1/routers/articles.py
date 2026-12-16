@@ -1,6 +1,6 @@
 from datetime import date
 
-from django.http import FileResponse
+from django.http import FileResponse, QueryDict
 
 from ninja import File, Form, Router, UploadedFile
 from ninja.pagination import LimitOffsetPagination, paginate
@@ -20,7 +20,7 @@ from parsifal.api.v1.schemas.articles import (
     StatusIn,
 )
 from parsifal.api.v1.schemas.common import CountOut
-from parsifal.apps.reviews.services import full_texts, studies
+from parsifal.apps.reviews.services import full_texts, studies, study_filters
 
 router = Router(tags=["articles"])
 
@@ -38,10 +38,30 @@ def articles_list(
     order: str | None = None,
     stage: str | None = None,
     stage_state: str | None = None,
+    criteria: str | None = None,
+    full_text: str | None = None,
+    abstract: str | None = None,
+    doi: str | None = None,
+    comments: str | None = None,
+    year_from: int | None = None,
+    year_to: int | None = None,
+    document_type: str | None = None,
+    language: str | None = None,
+    journal: str | None = None,
+    origin: str | None = None,
+    ai: str | None = None,
+    ai_min: int | None = None,
+    ai_max: int | None = None,
+    decided_by: str | None = None,
+    pending_for: str | None = None,
+    included_by: str | None = None,
+    excluded_by: str | None = None,
+    conflict: str | None = None,
 ):
     """
-    Articles of the review; ``status`` is U (unclassified), A (accepted), R (rejected) or D (duplicated); ``q``
-    searches the title, DOI and BibTeX key (a DOI may be pasted as a doi.org link); ``starred=true`` keeps the
+    Articles of the review; ``status`` is U (unclassified), A (accepted), R (rejected) or D (duplicated), several
+    separated by commas (``U,R``); ``q`` searches the title, DOI, BibTeX key, authors, keywords and abstract (a DOI
+    may be pasted as a doi.org link); ``starred=true`` keeps the
     starred ones (``false``, the others). ``order``: a column of the study list — ``title`` (default), ``ai_score``
     (the most likely relevant first by the latest AI run), ``star`` (starred first), ``bibtex_key``, ``author``,
     ``journal``, ``year``, ``source``, ``doi``, ``document_type``, ``language``, ``publisher``, ``criteria``,
@@ -50,12 +70,26 @@ def articles_list(
     title_abstract or full_text) keeps the studies of that screening round — at the title round every study but the
     duplicates; at a later one those decided at it and the accepted ones decided at the round before —,
     ``stage_state`` pending (not decided by the caller at the round yet) or decided.
+
+    The other filters combine (each narrows the list; the values of one widen it): ``criteria`` (criterion ids, I,
+    E or none), ``full_text``/``abstract``/``doi``/``comments`` (yes or no), ``year_from``/``year_to``,
+    ``document_type``/``language`` (separated by |; none: without one), ``journal`` (contains), ``origin`` (search or
+    snowballing), ``ai`` (screened or unscreened), ``ai_min``/``ai_max`` (AI relevance, percent),
+    ``decided_by``/``pending_for``/``included_by``/``excluded_by`` (user ids, see ``member list``) and ``conflict``
+    (yes: the reviewers disagree at a stage).
     """
     review = get_review(request, review_id)
+    given = {name: value for name, value in locals().items() if name in study_filters.PARAMS and value is not None}
+    single = status if status and "," not in status and "|" not in status else None
+    if single is None and status:
+        given["status"] = status
+    else:
+        given.pop("status", None)
     return studies.list_articles(
         review,
         source_id=source_id,
-        status=status,
+        status=single,
+        filters=study_filters.parse(given),
         query=q,
         finished_data_extraction=finished_data_extraction,
         starred=starred,
@@ -120,6 +154,7 @@ def _selected_ids(request, review, payload):
         stage=payload.match_stage,
         stage_state=payload.match_stage_state,
         user=request.auth,
+        filters=study_filters.parse(QueryDict(payload.match_filters or "")),
     )
 
 

@@ -72,6 +72,21 @@ class TestBulkActions(ConductingActionsTestCase):
         self.assertEqual(200, response.status_code)
         self.assertEqual([unmatched.pk], list(self.review.article_set.values_list("pk", flat=True)))
 
+    def test_every_study_matching_the_combined_filters(self):
+        with_abstract = ArticleFactory(review=self.review, source=self.source, title="Has", abstract="Some text")
+        without = ArticleFactory(review=self.review, source=self.source, title="Lacks")
+        rejected = ArticleFactory(review=self.review, source=self.source, title="Gone", status="R")
+        response = self.post(
+            "multiple_articles_action_accept",
+            article_ids="",
+            **{"select-all": "filter", "status": "U,R", "abstract": "no"},
+        )
+        self.assertEqual(200, response.status_code)
+        statuses = dict(self.review.article_set.values_list("pk", "status"))
+        self.assertEqual(("U", "A", "A"), (statuses[with_abstract.pk], statuses[without.pk], statuses[rejected.pk]))
+        response = self.post("multiple_articles_action_accept", article_ids="", **{"select-all": "filter", "doi": "?"})
+        self.assertEqual(400, response.status_code)
+
     def test_every_study_of_another_reviews_source_is_not_found(self):
         source = self.other_review.sources.create(name="Theirs")
         response = self.post(

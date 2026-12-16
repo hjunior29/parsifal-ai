@@ -32,11 +32,11 @@
       <div class="pull-right studies-search">
         <div class="input-group">
           <span class="input-group-btn">
-            <button type="button" class="btn btn-default js-starred-filter" aria-pressed="false" title="Show only the starred studies (with the status chosen in Show and the search); the number counts every starred study of this tab">
+            <button type="button" class="btn btn-default js-starred-filter{% if starred %} active{% endif %}" aria-pressed="{% if starred %}true{% else %}false{% endif %}" title="Show only the starred studies (with the filters and the search); the number counts every starred study of this tab">
               <span class="glyphicon glyphicon-star"></span> <span class="starred-count">{{ starred_count }}</span>
             </button>
           </span>
-          <input type="search" class="form-control js-article-search" placeholder="Search title, DOI or BibTeX key" aria-label="Search title, DOI or BibTeX key" autocomplete="off">
+          <input type="search" class="form-control js-article-search" value="{{ query }}" placeholder="Search title, authors, abstract…" aria-label="Search the title, DOI, BibTeX key, authors, keywords and abstract" title="Searches the title, DOI, BibTeX key, authors, keywords and abstract" autocomplete="off">
           <span class="input-group-btn">
             <button type="button" class="btn btn-default" data-toggle="modal" data-target="#modal-columns" title="Choose the columns of this list and their order">
               <span class="glyphicon glyphicon-th-list"></span> Columns
@@ -56,24 +56,56 @@
       <button type="button" class="btn btn-default go-button">Go</button>
       <span class="text-muted"><span class="articles-selected">0</span> of <span class="articles-total">{{ page.object_list|length }}</span> selected on this page</span>
     </div>
-    <p>
-      <strong>Show:</strong>
-      <label class="radio-inline">
-        <input type="radio" name="filter" value="ALL" checked> All
-      </label>
-      <label class="radio-inline">
-        <input type="radio" name="filter" value="A"> Accepted
-      </label>
-      <label class="radio-inline">
-        <input type="radio" name="filter" value="R"> Rejected
-      </label>
-      <label class="radio-inline">
-        <input type="radio" name="filter" value="U"> Unclassified
-      </label>
-      <label class="radio-inline">
-        <input type="radio" name="filter" value="D"> Duplicated
-      </label>
-    </p>
+    {% comment %}
+      The filters of the list: each chip narrows it (AND), the values ticked in one chip widen it (OR). "+ Filter"
+      shows a chip, × hides it; the filters go to the server, and to the address bar (a reload keeps them).
+    {% endcomment %}
+    <div class="study-filters js-study-filters">
+      <strong>Filters:</strong>
+      {% for chip in filter_chips %}
+        <span class="filter-chip js-filter-chip{% if chip.active %} is-active{% endif %}" data-key="{{ chip.key }}" data-kind="{{ chip.kind }}"{% if chip.separator %} data-separator="{{ chip.separator }}"{% endif %}{% if chip.params %} data-low="{{ chip.params.0 }}" data-high="{{ chip.params.1 }}"{% endif %}>
+          <span class="filter-chip-label">{{ chip.label }}{% if chip.kind != "flag" %}:{% endif %}</span>
+          {% if chip.kind == "multi" %}
+            {% for choice in chip.choices %}
+              <label class="checkbox-inline"{% if choice.title %} title="{{ choice.title }}"{% endif %}>
+                <input type="checkbox" value="{{ choice.value }}"{% if choice.checked %} checked{% endif %}> {{ choice.label }}
+              </label>
+            {% empty %}
+              <span class="text-muted">nothing to choose</span>
+            {% endfor %}
+          {% elif chip.kind == "choice" %}
+            <select class="form-control input-sm" aria-label="{{ chip.label }}">
+              {% for choice in chip.choices %}
+                <option value="{{ choice.value }}"{% if choice.value == chip.value %} selected{% endif %}>{{ choice.label }}</option>
+              {% endfor %}
+            </select>
+          {% elif chip.kind == "range" %}
+            <input type="number" class="form-control input-sm js-low" min="{{ chip.limits.0 }}" max="{{ chip.limits.1 }}" value="{{ chip.low }}" placeholder="from" aria-label="{{ chip.label }} from">
+            –
+            <input type="number" class="form-control input-sm js-high" min="{{ chip.limits.0 }}" max="{{ chip.limits.1 }}" value="{{ chip.high }}" placeholder="to" aria-label="{{ chip.label }} to">
+          {% elif chip.kind == "text" %}
+            <input type="text" class="form-control input-sm" value="{{ chip.value }}" aria-label="{{ chip.label }}">
+          {% endif %}
+          <button type="button" class="close js-remove-filter" aria-label="Remove this filter" title="Remove this filter">&times;</button>
+        </span>
+      {% endfor %}
+      <span class="btn-group">
+        <button type="button" class="btn btn-default btn-sm dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+          <span class="glyphicon glyphicon-plus"></span> Filter <span class="caret"></span>
+        </button>
+        <ul class="dropdown-menu js-filter-menu">
+          {% regroup filter_chips by group as groups %}
+          {% for group in groups %}
+            {% if not forloop.first %}<li role="separator" class="divider"></li>{% endif %}
+            <li class="dropdown-header">{{ group.grouper }}</li>
+            {% for chip in group.list %}
+              <li{% if chip.active %} class="disabled"{% endif %}><a href="#" data-key="{{ chip.key }}">{{ chip.label }}</a></li>
+            {% endfor %}
+          {% endfor %}
+        </ul>
+      </span>
+      <a href="#" class="btn btn-link btn-sm js-clear-filters">Clear filters</a>
+    </div>
     {% if review.is_rapid_review %}
       {% comment %}
         Round mode (rapid reviews): the studies of a screening round; a status given here is also your decision at

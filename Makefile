@@ -16,7 +16,7 @@ SETTINGS ?= parsifal.settings.local
 
 .PHONY: help build test cli-test run init backup docker-build docker-up docker-init docker-logs docker-update release \
         fly-setup fly-init fly-update fly-migrate fly-restart fly-stop fly-start fly-status fly-logs fly-ssh \
-        fly-manage fly-backup fly-wake landing-setup landing-update
+        fly-manage fly-backup fly-wake fly-ship landing-setup landing-update landing-ship
 
 build:
 	isort parsifal clients
@@ -90,6 +90,14 @@ fly-init: fly-check fly-wake
 fly-update: fly-check ## Fly: deploy the newest released image (TAG=X.Y.Z for a given one)
 	flyctl deploy -c $(FLY_CONFIG) -a $(FLY_APP) --ha=false --image $(IMAGE):$(or $(TAG),latest)
 
+# make fly-ship VERSION=3.2.0: no GitHub Actions — the image is built on Fly.io's remote builder from this checkout
+# (what is committed or not) and deployed; the data stay on the volume, the boot backs up and migrates. Tagged
+# registry.fly.io/$(FLY_APP):vX.Y.Z, which landing-ship deploys too.
+fly-ship: fly-check ## Fly: build this checkout on Fly.io (no GitHub Actions) and deploy it, VERSION=X.Y.Z
+	@test -n "$(VERSION)" || { echo "Usage: make fly-ship VERSION=X.Y.Z"; exit 1; }
+	flyctl deploy -c $(FLY_CONFIG) -a $(FLY_APP) --ha=false --remote-only --dockerfile Dockerfile \
+		--build-arg PARSIFAL_VERSION=$(VERSION) --image-label v$(VERSION)
+
 fly-migrate: fly-check fly-wake ## Fly: run waiting migrations now (the boot already does it, after a backup)
 	flyctl ssh console -a $(FLY_APP) -C "/app/bin/entrypoint.sh manage migrate --noinput"
 
@@ -132,6 +140,10 @@ landing-setup: landing-check ## Fly landing: create the app and SECRET_KEY, then
 
 landing-update: landing-check ## Fly landing: deploy the newest released image
 	flyctl deploy -c deploy/fly.landing.toml -a $(LANDING_APP) --ha=false --image $(IMAGE):$(or $(TAG),latest)
+
+landing-ship: landing-check fly-check ## Fly landing: deploy the image fly-ship built, VERSION=X.Y.Z
+	@test -n "$(VERSION)" || { echo "Usage: make landing-ship VERSION=X.Y.Z"; exit 1; }
+	flyctl deploy -c deploy/fly.landing.toml -a $(LANDING_APP) --ha=false --image registry.fly.io/$(FLY_APP):v$(VERSION)
 
 help: ## This help
 	@grep -hE '^[a-zA-Z0-9._ -]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'

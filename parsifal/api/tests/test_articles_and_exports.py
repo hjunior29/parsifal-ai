@@ -53,6 +53,41 @@ class TestArticlesApi(ApiTestCase):
                 items = self.api("get", self.review_path("/articles"), QUERY_STRING=f"q={query}").json()["items"]
                 self.assertEqual(titles, [a["title"] for a in items])
 
+    def test_list_with_combined_filters(self):
+        criteria = SelectionCriteriaFactory(review=self.review, criteria_type="E")
+        ArticleFactory(review=self.review, source=self.source, title="U old", year="2010")
+        ArticleFactory(review=self.review, source=self.source, title="U new", year="2024", abstract="Text")
+        ArticleFactory(review=self.review, source=self.source, title="R", status="R", selection_criteria=criteria)
+        for query, titles in (
+            ("status=U&year_from=2020", ["U new"]),
+            ("status=U,R&abstract=no", ["R", "U old"]),
+            ("criteria=E", ["R"]),
+            (f"criteria={criteria.pk}&status=U", []),
+            ("full_text=no&order=-title", ["U old", "U new", "R"]),
+        ):
+            with self.subTest(query=query):
+                response = self.api("get", self.review_path("/articles"), QUERY_STRING=query)
+                self.assertEqual(200, response.status_code, response.content)
+                self.assertEqual(
+                    titles,
+                    (
+                        sorted(a["title"] for a in response.json()["items"])
+                        if "order" not in query
+                        else [a["title"] for a in response.json()["items"]]
+                    ),
+                )
+        self.assertEqual(
+            422, self.api("get", self.review_path("/articles"), QUERY_STRING="full_text=maybe").status_code
+        )
+
+        response = self.api(
+            "post",
+            self.review_path("/articles/status"),
+            {"status": "R", "all_matching": True, "match_filters": "status=U&abstract=no"},
+        )
+        self.assertEqual(1, response.json()["count"])
+        self.assertEqual("R", self.review.article_set.get(title="U old").status)
+
     def test_create_get_update_delete(self):
         criteria = SelectionCriteriaFactory(review=self.review)
         response = self.api(

@@ -17,7 +17,7 @@ from bibtexparser.bparser import BibTexParser
 
 from parsifal.apps.core.exceptions import ValidationError
 from parsifal.apps.reviews.models import Article, ReviewEvent, StudyDecision
-from parsifal.apps.reviews.services import ai_screening, decisions, history, mapping, search
+from parsifal.apps.reviews.services import ai_screening, decisions, history, mapping, search, study_filters
 from parsifal.apps.reviews.services._common import check_length, get_child, get_children
 
 # Maximum length of every editable Article text field (mirrors the model).
@@ -540,11 +540,12 @@ def selected_ids(
     stage=None,
     stage_state=None,
     user=None,
+    filters=None,
 ):
     """
     The studies an action applies to: ``ids``; or, with ``all_matching``, every study of the review that matches the
     study list's filters (``source_id``, ``status``, ``query``, ``starred``, the round ``stage`` and ``stage_state`` of
-    ``user``; every study when none is given).
+    ``user``, and ``filters``, a ``study_filters.StudyFilters``; every study when none is given).
     """
     if all_matching and ids:
         raise ValidationError("Give the studies' ids or all_matching, not both.", field="ids")
@@ -565,6 +566,7 @@ def selected_ids(
         stage=stage,
         stage_state=stage_state,
         user=user,
+        filters=filters,
     )
     return list(queryset.values_list("pk", flat=True))
 
@@ -608,12 +610,13 @@ def list_articles(
     stage=None,
     stage_state=None,
     user=None,
+    filters=None,
 ):
     """
     The review's studies, filtered, with how likely each is relevant by the latest AI answer (``ai_score``);
     ``order``: a column of the study list (``ORDERS``, by title when none), a leading "-" reverses it. ``stage``
     (rapid reviews): only the studies of that screening round, ``stage_state`` pending or decided by ``user``
-    (``in_round``).
+    (``in_round``). ``filters``: the combined filters of the study list (``study_filters``).
     """
     queryset = ai_screening.with_relevance(
         review.article_set.select_related("source", "selection_criteria", "pdf__uploaded_by", "starred_by")
@@ -630,17 +633,24 @@ def list_articles(
         queryset = queryset.filter(search_filter(query))
     if stage:
         queryset = in_round(queryset, review, stage, stage_state, user)
-    return queryset
+    return study_filters.apply(queryset, filters)
 
 
 def search_filter(query):
     """
-    Articles whose title, DOI or BibTeX key contains ``query`` (ignoring case); a DOI may be pasted as a doi.org link
-    or with a ``doi:`` prefix.
+    Articles whose title, DOI, BibTeX key, authors, keywords or abstract contains ``query`` (ignoring case); a DOI
+    may be pasted as a doi.org link or with a ``doi:`` prefix.
     """
     query = query.strip()
     doi = DOI_PREFIX.sub("", query).strip()
-    found = Q(title__icontains=query) | Q(bibtex_key__icontains=query)
+    found = (
+        Q(title__icontains=query)
+        | Q(bibtex_key__icontains=query)
+        | Q(author__icontains=query)
+        | Q(keywords__icontains=query)
+        | Q(author_keywords__icontains=query)
+        | Q(abstract__icontains=query)
+    )
     return found | Q(doi__icontains=doi) if doi else found
 
 

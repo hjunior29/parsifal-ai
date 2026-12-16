@@ -54,6 +54,8 @@ curl -s -H "$H" -X POST $U/reviews/$RID/keywords/import-picoc
 curl -s -H "$H" -H 'Content-Type: application/json' \
   -d "{\"source_id\": 7, \"bibtex\": $(jq -Rs . < scopus.bib)}" $U/reviews/$RID/articles/import
 curl -s -H "$H" "$U/reviews/$RID/articles?status=U&limit=50"
+# the study list's filters combine: unclassified, no PDF yet
+curl -s -H "$H" "$U/reviews/$RID/articles?status=U&full_text=no&limit=50"
 curl -s -H "$H" -H 'Content-Type: application/json' \
   -d '{"ids":[1,2],"status":"A","selection_criteria_id":3}' $U/reviews/$RID/articles/status
 curl -s -H "$H" $U/reviews/$RID/overview
