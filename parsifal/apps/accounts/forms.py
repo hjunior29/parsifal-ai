@@ -4,7 +4,6 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.translation import gettext, gettext_lazy as _
 
-from parsifal.apps.accounts.models import ApiToken
 from parsifal.apps.authentication.models import Profile
 from parsifal.apps.core import jev
 
@@ -120,13 +119,39 @@ class JevIntegrationForm(forms.Form):
         return self.cleaned_data["model"].strip()
 
 
-class ApiTokenForm(forms.ModelForm):
+class ApiKeyForm(forms.Form):
+    """A new API key: of the user ("myself"), of a new agent, or one more key of one of the user's agents."""
+
+    MYSELF, NEW_AGENT = "me", "new"
+
+    holder = forms.ChoiceField(label=_("Who uses this key"), widget=forms.RadioSelect)
+    agent_name = forms.CharField(
+        label=_("Agent name"),
+        required=False,
+        max_length=50,
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": _("e.g. Claude, Codex")}),
+    )
     name = forms.CharField(
-        label=_("Token name"),
-        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": _("e.g. Claude Code on my laptop")}),
+        label=_("Key name"),
         max_length=100,
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": _("e.g. Claude Code on my laptop")}),
     )
 
-    class Meta:
-        model = ApiToken
-        fields = ("name",)
+    def __init__(self, *args, agents=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        choices = [
+            (self.NEW_AGENT, _("A new AI agent: an account of its own that works on all your reviews in your name")),
+            *(
+                (str(agent.pk), gettext("The agent %(name)s (one more key)") % {"name": agent.name})
+                for agent in agents
+            ),
+            (self.MYSELF, _("Myself: the key acts as you, and what it does is recorded as yours")),
+        ]
+        self.fields["holder"].choices = choices
+        self.fields["holder"].initial = self.NEW_AGENT
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("holder") == self.NEW_AGENT and not (cleaned.get("agent_name") or "").strip():
+            self.add_error("agent_name", _("Give the agent a name."))
+        return cleaned

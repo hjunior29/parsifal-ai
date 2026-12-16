@@ -201,7 +201,7 @@ gone; upstream databases keep orphan `invites_*` tables and the removed
 created by administrators (admin site, API, CLI); agents get their own account
 and are added as co-authors.
 
-## Agents are co-authors created from the review
+## Agents are co-authors created from the review (superseded: agents belong to people, see the end)
 
 **Context.** Actions through the API, CLI and MCP should not be attributed to
 the human, and there is only one human (created by `init`); "adding an
@@ -1006,3 +1006,40 @@ iterations are refused. A change the collections contradict (off, a
 direction or an iteration they have) is refused: they are deleted first. The
 protocol report gives it under the sources. Migration `reviews.0062` turns it
 on for the reviews that already have collections.
+
+## API keys and agents belong to people, not to reviews
+
+**Date:** 2026-12-15 · **Status:** accepted (supersedes "Agents are co-authors
+created from the review")
+
+**Context.** One agent per review meant creating the same Claude or Codex
+agent again in every review, and an agent could not create a review. Helder
+uses one agent per AI (a key for Claude Code, another for Codex) across all
+his reviews, and wants its key to do everything he does there.
+
+**Decision.** *Settings → API keys* is the one place for keys and agents. A
+key is created for **a new agent** (an account of its own, `agent-<name>`, no
+password: `accounts.Agent`, owned by the person), for **one more key of an
+agent**, or for **myself** (it acts as the person). An agent works on every
+review of its owner with the owner's permissions, main author included: it
+creates (the owner is the main author; the history names the agent), changes,
+renames and deletes reviews and uses the owner's library
+(`accounts.models.principal`, `Review.is_owned_by`). What it records is its
+own, so it is one more reviewer (`Review.members`: author, co-authors and the
+owner's active agents). Keys and agents are managed **only in the browser**:
+the API, CLI and MCP list them (`tokens_list`, `agents_list`) but cannot
+create, revoke or delete them, so a leaked key cannot make more keys.
+Deactivating an agent revokes its keys and locks the account, keeping what it
+recorded; deleting it deletes the account and everything under it in every
+review, with what it recorded per review shown first. *Manage access* only
+lists who works on the review. Several people on one review stays a question
+for later.
+
+**Consequences.** Migrations `accounts.0005` (`Agent`) and `reviews.0063`
+(each review agent becomes an agent of the review's main author and stops
+being a co-author; `ReviewAgent` deleted). Removed: `agents_create`,
+`agents_new_token`, `agents_delete`, `tokens_create`, `tokens_revoke`,
+`tokens_delete` and their CLI commands. `GET /me` gives `agent_name` and
+`acts_for`. Review backups carry the agents among their users; an import
+matches them by username among the importer's agents, else creates one
+without keys.

@@ -3,10 +3,11 @@ import datetime
 from django.test import RequestFactory, TestCase
 from django.utils import timezone
 
+from parsifal.apps.accounts import agents
 from parsifal.apps.authentication.tests.factories import UserFactory
 from parsifal.apps.core.exceptions import ValidationError
 from parsifal.apps.reviews.models import Article, ReviewEvent
-from parsifal.apps.reviews.services import agents, history, reviews, selection
+from parsifal.apps.reviews.services import history, reviews, selection
 from parsifal.apps.reviews.tests.factories import ArticleFactory, ReviewFactory
 
 
@@ -205,24 +206,14 @@ class TestReviewEvents(TestCase):
 
     def test_agents(self):
         review = ReviewFactory(author=self.owner)
-        created = agents.create_agent(review=review, actor=self.owner, name="Jev")
+        created = agents.create_key(self.owner, name="Jev", agent_name="Jev")
         agent_user = created.agent.user
         with history.acting(agent_user, ReviewEvent.MCP):
             history.record(review, ReviewEvent.SELECTION, history.CHANGED, "Rejected a study")
-        agents.new_token(review=review, actor=self.owner, agent_id=agent_user.pk)
-        agents.delete_agent(review=review, actor=self.owner, agent_id=agent_user.pk)
-        self.assertEqual(
-            [
-                ("review", "add", "Added the AI agent “Jev” (agent-jev) as co-author"),
-                ("selection", "change", "Rejected a study"),
-                ("review", "change", "Gave the AI agent “Jev” a new API token"),
-                ("review", "remove", "Deleted the AI agent “Jev” and what it recorded"),
-            ],
-            self.events(review),
-        )
+        agents.delete_agent(self.owner, created.agent.pk)
+        self.assertEqual([("selection", "change", "Rejected a study")], self.events(review))
         by_agent = review.events.get(summary="Rejected a study")
         self.assertEqual((None, "Jev"), (by_agent.actor, by_agent.actor_name))
-        self.assertEqual(self.owner, review.events.order_by("pk").last().actor)
 
     def test_reset(self):
         colleague = UserFactory(username="colleague")

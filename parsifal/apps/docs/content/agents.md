@@ -7,16 +7,16 @@ records **who** did what, so the human author stays accountable for the review.
 
 ## Set-up that keeps you in control
 
-1. Create the agent **from the review**: *Review settings → Manage access →
-   Create an AI agent as co-author* (or `parsifal agent create`, `POST
-   /api/v1/reviews/{id}/agents`). It gets an account of its own for that review,
-   with co-author permissions, and its API token is shown **once**. Everything
-   it writes is attributed to it, and its screening decisions count as one more
-   reviewer. There is no way to add an existing account.
-2. Keep the main authorship: only the main author can delete or rename the
-   review or manage its agents (an agent cannot create or delete agents).
-   `agent new-token` replaces a token you lost; `agent delete` ends the agent.
-   Deleting an agent is permanent: it deletes the account, its API tokens and everything recorded under it (screening decisions, quality assessments, extracted data). Studies it imported stay in the review, without an author.
+1. Create the agent in **Settings → API keys**: choose *A new AI agent*, name
+   it (*Claude*, *Codex*) and copy its key, shown **once**. The agent is an
+   account of its own (`agent-claude`) that belongs to you and works in your
+   name on **all your reviews**: it can create, change and delete reviews and
+   everything in them. Everything it writes is attributed to it, and its
+   screening decisions count as one more reviewer. See [API keys](/docs/api-tokens/).
+2. Stay in control from the browser: only there are keys and agents created,
+   deactivated (keys revoked, records kept) or deleted (permanent: the
+   account, its keys and everything recorded under it in every review). A
+   key cannot create keys or agents.
 3. Prefer **independent decisions** over direct status changes during
    screening (next section), so the agent's judgement can be measured before
    it affects the selection.
@@ -50,8 +50,8 @@ the report; both guidelines ask for it.
 
 ## Guard-rails
 
-- Agents only act within the reviews they are members of; a review they are
-  not part of does not exist for them (`404`).
+- Agents only act within the reviews of the person they belong to; any other
+  review does not exist for them (`404`).
 - Destructive operations are marked as such for MCP clients; the CLI asks for
   confirmation on a terminal.
 - Review the agent's reasons (`comments`, `selection_criteria`) rather than

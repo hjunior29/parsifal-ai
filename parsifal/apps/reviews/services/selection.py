@@ -8,8 +8,9 @@ from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 
+from parsifal.apps.accounts.models import agent_user_ids
 from parsifal.apps.core.exceptions import NotFound, PermissionDenied, ValidationError
-from parsifal.apps.reviews.models import Article, ReviewAgent, ReviewEvent, ScreeningRun
+from parsifal.apps.reviews.models import Article, ReviewEvent, ScreeningRun
 from parsifal.apps.reviews.services import ai_screening, history
 
 DISCARDED = "Discarded: the study selection was reset."
@@ -30,7 +31,7 @@ def reset_summary(review):
     """
     counts = dict(review.article_set.order_by().values_list("status").annotate(n=Count("pk")))
     decisions = dict(review.decisions.order_by().values_list("user_id").annotate(n=Count("pk")))
-    agents = set(ReviewAgent.objects.filter(review=review).values_list("user_id", flat=True))
+    agents = agent_user_ids()
     return {
         "accepted": counts.get(Article.ACCEPTED, 0),
         "rejected": counts.get(Article.REJECTED, 0),
@@ -56,7 +57,7 @@ def _clean_reviewer_ids(review, reviewer_ids):
     except (TypeError, ValueError):
         raise ValidationError("reviewer_ids must be user ids.", field="reviewer_ids")
     known = set(review.decisions.values_list("user_id", flat=True))
-    known |= {review.author_id, *review.co_authors.values_list("pk", flat=True)}
+    known |= {member.pk for member in review.members()}
     unknown = sorted(ids - known)
     if unknown:
         raise NotFound(f"Reviewer {unknown} is not in this review.", field="reviewer_ids")

@@ -1,16 +1,15 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
-from django.http import JsonResponse
-from django.shortcuts import get_object_or_404, redirect, render
+from django.http import Http404, JsonResponse
+from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
 from django.utils.translation import gettext, gettext_lazy as _
 from django.views import View
-from django.views.generic import FormView, RedirectView, UpdateView
+from django.views.generic import RedirectView, UpdateView
 
-from parsifal.apps.accounts import services
-from parsifal.apps.accounts.forms import ApiTokenForm, JevIntegrationForm, ProfileForm, UserEmailForm, model_label
-from parsifal.apps.accounts.models import ApiToken
+from parsifal.apps.accounts import agents as agent_services, services
+from parsifal.apps.accounts.forms import ApiKeyForm, JevIntegrationForm, ProfileForm, UserEmailForm, model_label
 from parsifal.apps.core import jev, library_proxy
 from parsifal.apps.core.exceptions import DomainError
 
@@ -39,41 +38,111 @@ class UpdateEmailsView(LoginRequiredMixin, SuccessMessageMixin, UpdateView):
         return self.request.user
 
 
-class ApiTokenListView(LoginRequiredMixin, FormView):
-    """List the user's API tokens and create new ones. The raw key is rendered once, right after creation."""
+class ApiTokenListView(LoginRequiredMixin, View):
+    """
+    Settings → API keys: the user's keys and agents. A key acts as the user ("myself") or belongs to an agent, an
+    account of its own working on all the user's reviews in the user's name. Only here, in the browser, are keys
+    and agents created and managed: a key cannot do it. The raw key is rendered once, right after creation.
+    """
 
-    form_class = ApiTokenForm
     template_name = "accounts/tokens.html"
 
-    def get_context_data(self, **kwargs):
-        kwargs["tokens"] = self.request.user.api_tokens.all()
-        return super().get_context_data(**kwargs)
+    def _render(self, form=None, created=None):
+        owner = self.request.user
+        agents = agent_services.list_agents(owner)
+        rows = []
+        for agent in agents:
+            stats = agent_services.stats(agent)
+            rows.append({"agent": agent, "stats": stats, "keys": list(agent.user.api_tokens.all())})
+        context = {
+            "form": form or ApiKeyForm(agents=agents),
+            "tokens": owner.api_tokens.all(),
+            "agents": rows,
+            "created": created,
+            "deletion_warning": agent_services.DELETION_WARNING,
+        }
+        return render(self.request, self.template_name, context)
 
-    def form_valid(self, form):
-        token, raw_key = ApiToken.create_for(self.request.user, form.cleaned_data["name"])
-        messages.success(self.request, _("Token created. Copy it now: it will not be shown again."))
-        context = self.get_context_data(form=self.form_class(), new_token=token, new_token_key=raw_key)
-        return self.render_to_response(context)
+    def get(self, request):
+        return self._render()
+
+    def post(self, request):
+        agents = agent_services.list_agents(request.user)
+        form = ApiKeyForm(request.POST, agents=agents)
+        if not form.is_valid():
+            return self._render(form=form)
+        holder = form.cleaned_data["holder"]
+        try:
+            created = agent_services.create_key(
+                request.user,
+                name=form.cleaned_data["name"],
+                agent_name=form.cleaned_data["agent_name"] if holder == ApiKeyForm.NEW_AGENT else None,
+                agent_id=None if holder in (ApiKeyForm.NEW_AGENT, ApiKeyForm.MYSELF) else holder,
+            )
+        except DomainError as error:
+            messages.error(request, str(error))
+            return self._render(form=form)
+        messages.success(request, _("Key created. Copy it now: it will not be shown again."))
+        # Rendered, not redirected: the key is shown exactly once and never stored.
+        return self._render(created=created)
+
+
+def _own_key(user, token_id):
+    """One of the keys of ``user`` or of its agents; 404 for anyone else's."""
+    try:
+        return agent_services.get_key(user, token_id)
+    except DomainError:
+        raise Http404
 
 
 class ApiTokenRevokeView(LoginRequiredMixin, View):
     def post(self, request, token_id):
-        token = get_object_or_404(ApiToken, pk=token_id, user=request.user)
+        token = _own_key(request.user, token_id)
         token.revoke()
-        messages.success(request, _("Token %(name)s was revoked.") % {"name": token.name})
+        messages.success(request, _("Key %(name)s was revoked.") % {"name": token.name})
         return redirect("settings:tokens")
 
 
 class ApiTokenDeleteView(LoginRequiredMixin, View):
-    """Delete a token for good; only a revoked token can be deleted."""
+    """Delete a key for good; only a revoked key can be deleted."""
 
     def post(self, request, token_id):
-        token = get_object_or_404(ApiToken, pk=token_id, user=request.user)
+        token = _own_key(request.user, token_id)
         if token.is_active:
-            messages.error(request, _("Revoke the token %(name)s before deleting it.") % {"name": token.name})
+            messages.error(request, _("Revoke the key %(name)s before deleting it.") % {"name": token.name})
         else:
             token.delete()
-            messages.success(request, _("Token %(name)s was deleted.") % {"name": token.name})
+            messages.success(request, _("Key %(name)s was deleted.") % {"name": token.name})
+        return redirect("settings:tokens")
+
+
+class AgentActionView(LoginRequiredMixin, View):
+    """Deactivate (keys revoked, what it recorded kept), activate again, or delete one of the user's agents."""
+
+    def post(self, request, agent_id):
+        action = request.POST.get("action")
+        try:
+            if action == "deactivate":
+                agent = agent_services.deactivate(request.user, agent_id)
+                messages.success(
+                    request, _("Agent %(name)s was deactivated: its keys were revoked.") % {"name": agent.name}
+                )
+            elif action == "activate":
+                agent = agent_services.activate(request.user, agent_id)
+                messages.success(
+                    request,
+                    _("Agent %(name)s is active again. Give it a new key to use it.") % {"name": agent.name},
+                )
+            elif action == "delete":
+                name = agent_services.get_agent(request.user, agent_id).name
+                agent_services.delete_agent(request.user, agent_id)
+                messages.success(
+                    request, _("Agent %(name)s and everything it recorded were deleted.") % {"name": name}
+                )
+            else:
+                messages.error(request, _("Unknown action."))
+        except DomainError as error:
+            messages.error(request, str(error))
         return redirect("settings:tokens")
 
 

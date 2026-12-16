@@ -6,11 +6,12 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils.html import escape
 
+from parsifal.apps.accounts import agents
 from parsifal.apps.accounts.models import Integration
 from parsifal.apps.authentication.tests.factories import UserFactory
 from parsifal.apps.core import jev
 from parsifal.apps.reviews.models import Article, ScreeningRun, SelectionCriteria, StudyDecision
-from parsifal.apps.reviews.services import agents, ai_screening, screening_requests
+from parsifal.apps.reviews.services import ai_screening, screening_requests
 from parsifal.apps.reviews.tests.factories import ArticleFactory, ReviewFactory, SourceFactory
 
 MODELS = [
@@ -35,7 +36,7 @@ class AiScreeningViewsBase(TestCase):
             review=cls.review, criteria_type="E", description="Not about <software> engineering"
         )
         cls.article = ArticleFactory(review=cls.review, source=cls.source, title="A study", abstract="Text")
-        cls.bot = agents.create_agent(review=cls.review, actor=cls.owner, name="Screener").agent.user
+        cls.bot = agents.create_key(cls.owner, name="Screener", agent_name="Screener").agent.user
         cls.form_url = reverse("reviews:conducting:ai_screening")
         cls.start_url = reverse("reviews:conducting:ai_screening_start")
         cls.step_url = reverse("reviews:conducting:ai_screening_step")

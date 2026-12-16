@@ -215,7 +215,7 @@ class TestAiRuns(AiScreeningTestCase):
     def test_a_run_is_recorded_once_not_per_study(self):
         first = self.article(title="First")
         self.article(title="Second")
-        since = self.review.events.order_by("pk").last().pk
+        since = getattr(self.review.events.order_by("pk").last(), "pk", 0)
         with history.acting(self.owner, ReviewEvent.WEB):
             run = self.start()
             self.step(run, [EXCLUDE_E2, KEEP])

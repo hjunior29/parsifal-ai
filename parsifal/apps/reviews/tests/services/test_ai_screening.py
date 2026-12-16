@@ -5,12 +5,13 @@ from unittest import mock
 from django.test import TestCase
 from django.utils import timezone
 
+from parsifal.apps.accounts import agents
 from parsifal.apps.accounts.models import Integration
 from parsifal.apps.authentication.tests.factories import UserFactory
 from parsifal.apps.core import jev
 from parsifal.apps.core.exceptions import NotFound, UpstreamError, ValidationError
 from parsifal.apps.reviews.models import Article, ScreeningResult, ScreeningRun, SelectionCriteria, StudyDecision
-from parsifal.apps.reviews.services import agents, ai_screening, decisions, screening_requests
+from parsifal.apps.reviews.services import ai_screening, decisions, screening_requests
 from parsifal.apps.reviews.tests.factories import ArticleFactory, QuestionFactory, ReviewFactory, SourceFactory
 
 MODELS = [
@@ -49,8 +50,8 @@ class AiScreeningTestCase(TestCase):
             population="Software engineering researchers",
         )
         cls.owner = cls.review.author
-        cls.bot = agents.create_agent(review=cls.review, actor=cls.owner, name="Screener A").agent.user
-        cls.other_bot = agents.create_agent(review=cls.review, actor=cls.owner, name="Screener B").agent.user
+        cls.bot = agents.create_key(cls.owner, name="Screener A", agent_name="Screener A").agent.user
+        cls.other_bot = agents.create_key(cls.owner, name="Screener B", agent_name="Screener B").agent.user
         QuestionFactory(review=cls.review, question="RQ1: Which tools exist?", order=1)
         QuestionFactory(review=cls.review, question="RQ2: How are they evaluated?", order=2)
         # In the order the review lists them: "Not a primary study" (E1), "Not in English" (E2).
@@ -545,7 +546,7 @@ class TestScope(AiScreeningTestCase):
         article = self.article()
         run = self.start()
         self.step(run, [EXCLUDE_E2])
-        deleted = agents.delete_agent(review=self.review, actor=self.owner, agent_id=self.bot.pk)
+        deleted = agents.delete_agent(self.owner, self.bot.agent.pk)
         self.assertEqual(1, deleted["decisions"])
         self.assertFalse(ScreeningRun.objects.filter(pk=run.pk).exists())
         article.refresh_from_db()

@@ -56,7 +56,7 @@ three and shows what will be sent:
 
 - **Reviewer**: the member of the review the decisions are recorded as. Any
   member can choose anyone in the review (themselves, the main author or any AI
-  agent); create more reviewers as agents in *Manage access*. One person can
+  agent of the main author); create more reviewers as agents in *Settings → API keys*. One person can
   thus screen as several reviewers (for instance with different models or
   guidance) and compare them in *Reviewer agreement*. The run keeps who started
   it: *AI runs* shows it next to the date, and so does *History*.
@@ -317,7 +317,7 @@ Any member of the review can screen in any member's name, an agent with its
 own token too (for instance one agent running the screening of another), and
 the run keeps who started it. With two or more reviewers, *Reviewer agreement* gives Cohen's kappa and the
 disagreements, and *consolidate* with the **unanimous** rule rejects a study
-only when every reviewer rejected it. Deleting an agent in *Manage access*
+only when every reviewer rejected it. Deleting an agent in *Settings → API keys*
 deletes its decisions and the log of its runs; studies rejected in its name stay
 rejected, without an author.
 

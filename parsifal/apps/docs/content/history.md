@@ -39,7 +39,7 @@ only the changes to that study.
 
 | Area | Changes |
 |------|---------|
-| Review | Creating the review (also from a backup); its title, description, URL and type; co-authors removed or leaving; AI agents added, given a new token or deleted; backups made, added, restored or deleted |
+| Review | Creating the review (also from a backup); its title, description, URL and type; co-authors removed or leaving; backups made, added, restored or deleted |
 | Planning | The objective, the PICOC and the other protocol fields; research questions, keywords and their synonyms, the search string, sources (removing one lists the studies that went with it), inclusion and exclusion criteria and how they combine; the quality assessment questions, answers and cutoff score; the data extraction fields, their type and options. Reordering a list is a change too. |
 | Search | The search string of each source; its search documentation (date of search, years, number of results); the known studies of the test set |
 | Studies | Imports (the studies imported, from which source); studies added, edited, deleted (one by one, in bulk or a source cleared; their titles stay in the History); PDFs added, replaced or removed; stars |

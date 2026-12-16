@@ -99,7 +99,8 @@ of it, PDFs included) into a list kept on the server, to download, restore over
 the review (what it has now is backed up first) or delete. A downloaded backup
 becomes a new review in **New review → Import a review backup**, here or in
 another Parsifal; people are matched by username (those without an account get
-an inactive one) and AI agents come back without tokens.
+an inactive one) and AI agents come back as agents of the importer (the one
+with that username, else a new one without keys).
 
 ## Updating
 

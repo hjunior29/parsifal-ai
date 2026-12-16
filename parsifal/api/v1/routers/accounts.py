@@ -7,29 +7,31 @@ from ninja import Router
 
 from parsifal.api.deps import require_superuser
 from parsifal.api.v1.schemas.accounts import (
+    AgentOut,
     LibraryAccessIn,
     LibraryAccessOut,
     MeOut,
     MeUpdateIn,
-    TokenCreatedOut,
-    TokenCreateIn,
     TokenOut,
     UserCreateIn,
 )
 from parsifal.api.v1.schemas.common import UserOut
-from parsifal.apps.accounts import services as integrations
-from parsifal.apps.accounts.models import ApiToken
+from parsifal.apps.accounts import agents as agent_services, services as integrations
+from parsifal.apps.accounts.models import agent_of, principal
 from parsifal.apps.authentication.models import Profile
 from parsifal.apps.authentication.validators import ASCIIUsernameValidator, validate_forbidden_usernames
 from parsifal.apps.core import library_proxy
-from parsifal.apps.core.exceptions import Conflict, NotFound, ValidationError
+from parsifal.apps.core.exceptions import Conflict, ValidationError
 from parsifal.apps.reviews.services import study_columns
 
 router = Router(tags=["account"])
 
 
 def _me_out(user):
+    agent = agent_of(user)
     return MeOut(
+        agent_name=agent.name if agent else None,
+        acts_for=agent.owner.username if agent else None,
         id=user.pk,
         username=user.username,
         email=user.email,
@@ -120,47 +122,31 @@ def users_create(request, payload: UserCreateIn):
 
 @router.get("/tokens", response=list[TokenOut], operation_id="tokens_list")
 def tokens_list(request):
+    """The keys of the account you are (an agent: its own). Keys are created and revoked in Settings → API keys."""
     return request.auth.api_tokens.all()
 
 
-@router.post("/tokens", response={201: TokenCreatedOut}, operation_id="tokens_create")
-def tokens_create(request, payload: TokenCreateIn):
-    if not payload.name.strip():
-        raise ValidationError("name is required.", field="name")
-    token, raw_key = ApiToken.create_for(request.auth, payload.name.strip()[:100])
-    return 201, TokenCreatedOut(
-        id=token.pk,
-        name=token.name,
-        prefix=token.prefix,
-        created_at=token.created_at,
-        last_used_at=token.last_used_at,
-        revoked_at=token.revoked_at,
-        key=raw_key,
-    )
-
-
-def _own_token(request, token_id):
-    try:
-        return request.auth.api_tokens.get(pk=token_id)
-    except ApiToken.DoesNotExist:
-        raise NotFound(f"Token {token_id} not found.")
-
-
-@router.post("/tokens/{int:token_id}/revoke", response={204: None}, operation_id="tokens_revoke")
-def tokens_revoke(request, token_id: int):
-    """Revoke one of your tokens: it stops working at once and stays listed as revoked."""
-    _own_token(request, token_id).revoke()
-    return 204, None
-
-
-@router.delete("/tokens/{int:token_id}", response={204: None}, operation_id="tokens_delete")
-def tokens_delete(request, token_id: int):
-    """Delete a revoked token from the list for good (409 while it is still active: revoke it first)."""
-    token = _own_token(request, token_id)
-    if token.is_active:
-        raise Conflict("Revoke the token before deleting it.")
-    token.delete()
-    return 204, None
+@router.get("/agents", response=list[AgentOut], operation_id="agents_list")
+def agents_list(request):
+    """
+    The agents of the person you act for, with what each has recorded. Keys and agents are created, deactivated and
+    deleted only in the browser (Settings → API keys): a key cannot create keys or agents.
+    """
+    rows = []
+    for agent in agent_services.list_agents(principal(request.auth)):
+        stats = agent_services.stats(agent)
+        rows.append(
+            AgentOut(
+                id=agent.pk,
+                user_id=agent.user_id,
+                name=agent.name,
+                username=agent.user.username,
+                is_active=agent.user.is_active,
+                created_at=agent.created_at,
+                **{key: stats[key] for key in ("decisions", "quality_assessments", "data_extractions", "active_keys")},
+            )
+        )
+    return rows
 
 
 def _library_access_out(access):

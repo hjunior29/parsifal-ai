@@ -9,7 +9,7 @@ what is still missing.
 
 ```
 export PARSIFAL_URL=http://localhost:8000
-export PARSIFAL_TOKEN=pfl_...        # Settings → API tokens, or `manage.py create_api_token`
+export PARSIFAL_TOKEN=pfl_...        # Settings → API keys (one agent per AI), or `manage.py create_api_token`
 parsifal me
 ```
 

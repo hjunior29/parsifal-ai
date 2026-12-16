@@ -60,12 +60,12 @@ from django.db.models.functions import Least
 from django.utils import timezone
 
 from parsifal.apps.accounts import services as integrations
+from parsifal.apps.accounts.models import agent_user_ids
 from parsifal.apps.core import jev
 from parsifal.apps.core.exceptions import NotFound, ValidationError
 from parsifal.apps.reviews.models import (
     Article,
     Review,
-    ReviewAgent,
     ReviewEvent,
     ScreeningResult,
     ScreeningRun,
@@ -142,11 +142,11 @@ def reviewer_choices(review):
     Who a run may be made as: any member of the review (the main author, people, AI agents), whoever starts it. An
     agent can thus screen in another member's name; the run keeps who started it.
     """
-    return [review.author, *review.co_authors.order_by("first_name", "username")]
+    return review.members()
 
 
 def agent_ids(review):
-    return set(ReviewAgent.objects.filter(review=review).values_list("user_id", flat=True))
+    return agent_user_ids()
 
 
 def jev_integration(review):
@@ -176,7 +176,7 @@ def jev_api_key(review, actor):
 def get_reviewer(review, reviewer_id):
     if reviewer_id in (None, ""):
         raise ValidationError("Choose the reviewer the decisions are recorded as.", field="reviewer_id")
-    members = {str(member.pk): member for member in (review.author, *review.co_authors.all())}
+    members = {str(member.pk): member for member in review.members()}
     reviewer = members.get(str(reviewer_id))
     if reviewer is None:
         raise NotFound(f"Reviewer {reviewer_id!r} is not a member of this review.", field="reviewer_id")

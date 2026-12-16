@@ -61,5 +61,5 @@ def _review_guard(is_allowed):
     return decorator
 
 
-main_author_required = _review_guard(lambda review, user: review.author_id == user.id)
+main_author_required = _review_guard(lambda review, user: review.is_owned_by(user))
 author_required = _review_guard(lambda review, user: review.is_author_or_coauthor(user))

@@ -14,11 +14,14 @@ MCP server (phases 4–5) are thin clients of this API.
 
 | Method | How | Notes |
 |--------|-----|-------|
-| Personal API token | `Authorization: Bearer pfl_…` | Created in **Settings → API tokens** (`/settings/tokens/`), via `POST /api/v1/tokens`, or `manage.py create_api_token --user <name>`. Stored hashed; shown once. Revoke from the same page or `POST /api/v1/tokens/{id}/revoke`; once revoked it can be deleted (`DELETE /api/v1/tokens/{id}`, 409 while active). |
+| API key | `Authorization: Bearer pfl_…` | Created only in the browser, **Settings → API keys** (`/settings/tokens/`), or by an administrator with `manage.py create_api_token --user <name>`. A key acts as its person ("myself") or belongs to an **agent** of that person. Stored hashed; shown once; revoked and deleted on the same page. The API cannot create, revoke or delete keys or agents. |
 | Browser session | Django session cookie (+ CSRF token for unsafe methods) | Lets the web UI call the API. |
 
-Requests act **as the token's user**: the author/co-author rules of each
-review apply unchanged. Non-members get `404` for a review (existence is not
+Requests act **as the key's account**. An agent's account works on every
+review of its owner with the owner's permissions (main author included: it
+can create, rename and delete reviews); what it records is its own. A review
+an agent creates has the owner as main author. Otherwise the author/co-author
+rules of each review apply. Non-members get `404` for a review (existence is not
 leaked); owner-only operations return `403` for co-authors. Administrators
 (`is_superuser`) additionally list every review and manage users.
 
@@ -46,8 +49,9 @@ Paths below are relative to `/api/v1`. `{rid}` = review id.
 
 | Method & path | operationId | Purpose |
 |---------------|-------------|---------|
-| `GET /me` · `PATCH /me {first_name?, last_name?, email?, study_columns?, theme?}` | `me` · `me_update` | Current user, number of active tokens, `study_columns` (the columns of the study list on Study Selection, in order — the web's Columns window) and `theme` (system — as the device is set —, light or dark; Settings → Profile); change your own profile fields |
-| `GET /tokens` · `POST /tokens {name}` · `POST /tokens/{id}/revoke` · `DELETE /tokens/{id}` | `tokens_list` · `tokens_create` · `tokens_revoke` · `tokens_delete` | Manage own tokens (`POST` returns `key` once; delete only after revoking) |
+| `GET /me` · `PATCH /me {first_name?, last_name?, email?, study_columns?, theme?}` | `me` · `me_update` | Current user, number of active keys, `agent_name` and `acts_for` (for an agent's key: its name and the username of its owner), `study_columns` (the columns of the study list on Study Selection, in order — the web's Columns window) and `theme` (system — as the device is set —, light or dark; Settings → Profile); change your own profile fields |
+| `GET /tokens` | `tokens_list` | The keys of the account in use (never the key itself) |
+| `GET /agents` | `agents_list` | The agents of the person you act for: `name`, `username`, `user_id`, `is_active`, `active_keys` and what each recorded (`decisions`, `quality_assessments`, `data_extractions`) |
 | `GET /users` · `POST /users {username,email,password?,first_name?,last_name?}` | `users_*` | Administrators only |
 | `GET /sources/defaults` | `sources_defaults` | The default digital libraries |
 
@@ -64,11 +68,10 @@ Paths below are relative to `/api/v1`. `{rid}` = review id.
 | `GET /reviews/{rid}/backups` · `POST /reviews/{rid}/backups` · `POST /backups/upload` (multipart `file`) · `GET /backups/{id}/download` · `POST /backups/{id}/restore` · `DELETE /backups/{id}` (owner) | `reviews_backups_list` · `_create` · `_upload` · `_download` · `_restore` · `_delete` — backups of one review kept on the server (`PARSIFAL_REVIEW_BACKUPS_KEEP`, 10): everything of it (protocol, sources, studies and PDFs, decisions, AI runs, quality, extraction, classification) in one `.tar.gz` (`review.json`, `files/`, `manifest.json` with checksums); restore replaces the review's content, keeping its name, main author, people and agents (with their tokens), after backing up what it has |
 | `POST /reviews/import` (multipart `file`) | `reviews_import` (201) — a new review from a review backup, the caller its main author; people matched by username (missing ones get an inactive account), AI agents recreated without tokens, default sources matched by name |
 | `POST /reviews/{rid}/selection/reset {reviewer_ids?}` (owner) | `reviews_selection_reset` — back to the start of study selection: every study but duplicates becomes unclassified without a criterion, the decisions of `reviewer_ids` are deleted (every stage), a run in progress is discarded; the AI run log, stars, PDFs, quality and extraction data are kept; returns `{unclassified, decisions_deleted, runs_discarded}` |
-| `GET /reviews/{rid}/members` | `members_list` (author and co-authors) |
+| `GET /reviews/{rid}/members` | `members_list` — who may record decisions: the main author, co-authors and the main author's active agents |
 | `GET /reviews/{rid}/history?area=&action=&actor=&via=&article_id=&since=&until=&q=&amendments=` | `history_list` (paginated) — every change to the review, newest first: `created_at`, `actor` (username), `actor_name`, `via` (web, api, cli, mcp, system), `area`, `action` (add, change, remove), `summary`, `subject`/`subject_id`, `changes` (`key`, `field`, `before`, `after`), `items`, `article_ids`, `run_id`, `amendment` (a Planning change once studies were imported; PRISMA 2020 item 24c) |
-| `GET /reviews/{rid}/agents` · `POST {name}` (owner) · `POST /agents/{id}/token` (owner) · `DELETE /agents/{id}` (owner) | `agents_list` · `agents_create` · `agents_new_token` · `agents_delete` |
 
-An **agent** is an AI co-author with an account of its own, created for one review by its main author; there is no way to add an existing account. `POST /agents` answers with the agent's token, shown once. `POST /agents/{id}/token` revokes its tokens and issues a new one. **Deleting an agent is permanent: it deletes the account, its API tokens and everything recorded under it (screening decisions, quality assessments, extracted data). Studies it imported and classifications it made stay in the review, without an author.** Agents cannot create or delete agents, rename or delete the review.
+An **agent** is an AI (Claude Code, Codex, …) with an account of its own (`agent-<name>`, no password) that belongs to a person and works on all that person's reviews in the person's name; its decisions are those of one more reviewer. Agents are created, given keys, deactivated (keys revoked, records kept) and deleted (permanent: the account, its keys and everything recorded under it in every review) only in **Settings → API keys**.
 
 ### Protocol (planning)
 
@@ -310,5 +313,5 @@ The complete end-to-end scenario is encoded in
 
 ## Not in v1
 
-Review invites by e-mail and adding existing accounts as co-authors (agents are
-created with `agents_create`).
+Review invites by e-mail and adding existing accounts as co-authors; creating
+keys or agents through the API (only in the browser).

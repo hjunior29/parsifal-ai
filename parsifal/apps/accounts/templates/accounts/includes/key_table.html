@@ -1,0 +1,45 @@
+{% load i18n %}
+<table class="table table-condensed table-v-align-middle" style="margin: 10px 0 0;">
+  <thead>
+    <tr>
+      <th>{% trans "Key" %}</th>
+      <th>{% trans "Prefix" %}</th>
+      <th>{% trans "Created" %}</th>
+      <th>{% trans "Last used" %}</th>
+      <th>{% trans "Status" %}</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for token in tokens %}
+      <tr>
+        <td>{{ token.name }}</td>
+        <td><code>{{ token.prefix }}…</code></td>
+        <td>{{ token.created_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+        <td>{% if token.last_used_at %}{{ token.last_used_at|date:"SHORT_DATETIME_FORMAT" }}{% else %}<span class="text-muted">{% trans "never" %}</span>{% endif %}</td>
+        <td>
+          {% if token.is_active %}
+            <span class="label label-success">{% trans "active" %}</span>
+          {% else %}
+            <span class="label label-default">{% trans "revoked" %}</span>
+          {% endif %}
+        </td>
+        <td class="text-right">
+          {% if token.is_active %}
+            <form action="{% url 'settings:token_revoke' token.pk %}" method="post" style="display: inline;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-danger btn-sm">{% trans "Revoke" %}</button>
+            </form>
+          {% else %}
+            <form action="{% url 'settings:token_delete' token.pk %}" method="post" style="display: inline;" class="js-confirm" data-confirm="{% blocktrans with name=token.name %}Delete the key {{ name }} for good? It is already revoked; this only removes it from the list.{% endblocktrans %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-default btn-sm"><span class="glyphicon glyphicon-trash"></span> {% trans "Delete" %}</button>
+            </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="text-muted">{% trans "No keys." %}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>

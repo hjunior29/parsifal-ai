@@ -1,8 +1,9 @@
 from django.test import TestCase
 
+from parsifal.apps.accounts import agents
 from parsifal.apps.core.exceptions import NotFound, ValidationError
 from parsifal.apps.reviews.models import DataExtractionField, SearchSession, StudyDecision
-from parsifal.apps.reviews.services import agents, analytics, extraction, quality, reports
+from parsifal.apps.reviews.services import analytics, extraction, quality, reports
 from parsifal.apps.reviews.tests.factories import (
     ArticleFactory,
     DataExtractionFieldFactory,
@@ -249,7 +250,7 @@ class TestPrisma(TestCase):
         SearchSession.objects.create(review=cls.review, source=cls.snowballing, search_type=SearchSession.SNOWBALLING)
         SearchSession.objects.create(review=cls.review, source=cls.scopus, search_type=SearchSession.DATABASE)
         cls.person = cls.review.author
-        cls.agent = agents.create_agent(review=cls.review, actor=cls.person, name="Jev").agent.user
+        cls.agent = agents.create_key(cls.person, name="Jev", agent_name="Jev").agent.user
         cls.language = SelectionCriteriaFactory(review=cls.review, criteria_type="E", description="Not in English")
         cls.missing = SelectionCriteriaFactory(review=cls.review, criteria_type="E", description="Full text missing")
         cls.method = SelectionCriteriaFactory(review=cls.review, criteria_type="E", description="No evaluation")
@@ -326,7 +327,7 @@ class TestPrisma(TestCase):
     def test_a_rapid_review_screens_the_other_methods_by_round(self):
         review = ReviewFactory(sources=[self.snowballing], review_type="rapid")
         SearchSession.objects.create(review=review, source=self.snowballing, search_type=SearchSession.SNOWBALLING)
-        agent = agents.create_agent(review=review, actor=review.author, name="Jev").agent.user
+        agent = agents.create_key(review.author, name="Jev", agent_name="Jev").agent.user
 
         def candidate(status, *decided):
             article = ArticleFactory(review=review, source=self.snowballing, status=status)

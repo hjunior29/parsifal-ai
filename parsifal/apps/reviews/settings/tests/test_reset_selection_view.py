@@ -1,9 +1,10 @@
 from django.test import TestCase
 from django.urls import reverse
 
+from parsifal.apps.accounts import agents
 from parsifal.apps.authentication.tests.factories import UserFactory
 from parsifal.apps.reviews.models import Article, ScreeningRun, StudyDecision
-from parsifal.apps.reviews.services import agents, decisions
+from parsifal.apps.reviews.services import decisions
 from parsifal.apps.reviews.tests.factories import ArticleFactory, ReviewFactory, SourceFactory
 from parsifal.utils.test import login_redirect_url
 
@@ -15,7 +16,7 @@ class TestResetSelectionView(TestCase):
         cls.co_author = UserFactory()
         cls.review = ReviewFactory(sources=[cls.source], co_authors=[cls.co_author])
         cls.owner = cls.review.author
-        cls.bot = agents.create_agent(review=cls.review, actor=cls.owner, name="Screener").agent.user
+        cls.bot = agents.create_key(cls.owner, name="Screener", agent_name="Screener").agent.user
         cls.settings_url = reverse("settings", args=(cls.owner.username, cls.review.name))
         cls.url = reverse("reset_selection", args=(cls.owner.username, cls.review.name))
 

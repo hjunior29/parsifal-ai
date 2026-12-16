@@ -40,7 +40,7 @@ PAGES = (
         "Getting started",
         "Via CAPES: each study at the publisher with your institution's access, signed in through CAFe.",
     ),
-    Page("api-tokens", "API tokens", "Automation", "Give scripts and agents access with your permissions."),
+    Page("api-tokens", "API keys", "Automation", "Keys for your AI agents and scripts, on all your reviews."),
     Page("api", "JSON API", "Automation", "Every review operation over HTTP."),
     Page("cli", "Command-line client", "Automation", "The parsifal command."),
     Page("mcp", "MCP server", "Automation", "Connect Claude Code, Codex and other agents."),

@@ -8,7 +8,7 @@ and one MCP tool, generated from a single registry.
 ```bash
 pip install -e clients/parsifal-cli          # from the repository
 export PARSIFAL_URL=http://localhost:8000
-export PARSIFAL_TOKEN=pfl_...                # Settings → API tokens
+export PARSIFAL_TOKEN=pfl_...                # Settings → API keys
 parsifal me
 parsifal review list
 parsifal docs                                # the review workflow, for agents

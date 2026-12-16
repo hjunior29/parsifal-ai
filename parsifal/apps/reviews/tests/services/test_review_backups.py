@@ -7,6 +7,8 @@ from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
 from django.test import TestCase, override_settings
 
+from parsifal.apps.accounts import agents
+from parsifal.apps.accounts.models import Agent
 from parsifal.apps.authentication.tests.factories import UserFactory
 from parsifal.apps.core.exceptions import PermissionDenied, ValidationError
 from parsifal.apps.core.models import StoredFile
@@ -20,7 +22,6 @@ from parsifal.apps.reviews.models import (
     QualityAssessment,
     Question,
     Review,
-    ReviewAgent,
     ReviewBackup,
     ReviewEvent,
     ReviewTestSetArticle,
@@ -30,15 +31,7 @@ from parsifal.apps.reviews.models import (
     StudyDecision,
     ValidityThreat,
 )
-from parsifal.apps.reviews.services import (
-    agents,
-    extraction,
-    full_texts,
-    history,
-    manuscripts,
-    quality,
-    review_backups,
-)
+from parsifal.apps.reviews.services import extraction, full_texts, history, manuscripts, quality, review_backups
 from parsifal.apps.reviews.tests.factories import (
     DataExtractionFieldFactory,
     DefaultSourceFactory,
@@ -63,7 +56,7 @@ class ReviewBackupsTestCase(TemporaryFilesMixin, TestCase):
             author=cls.owner, co_authors=[cls.colleague], sources=[cls.scopus, cls.custom], objective="Why"
         )
         review = cls.review
-        cls.agent = agents.create_agent(review=review, actor=cls.owner, name="Jev")
+        cls.agent = agents.create_key(cls.owner, name="Jev", agent_name="Jev")
         parent = Question.objects.create(review=review, question="RQ1")
         Question.objects.create(review=review, question="RQ1.1", parent_question=parent)
         cls.exclusion = SelectionCriteriaFactory(review=review, criteria_type="E", description="Not in English")
@@ -266,12 +259,13 @@ class TestImport(ReviewBackupsTestCase):
             self.assertTrue(version.file.key.endswith(".tex"))
             with version.file.open() as handle:
                 self.assertEqual(b"\\section{Intro}", handle.read())
-        with self.subTest(msg="people by username; the agent as a new agent of the copy, without tokens"):
+        with self.subTest(msg="people by username; the agent as a new agent of the importer, without keys"):
             self.assertIn(self.colleague, copy.co_authors.all())
             decision = copy.decisions.get(stage="full_text")
             self.assertEqual((self.colleague, self.decided_at), (decision.user, decision.decided_at))
-            agent = ReviewAgent.objects.get(review=copy)
+            agent = Agent.objects.get(owner=newcomer)
             self.assertNotEqual(self.agent.agent.user, agent.user)
+            self.assertEqual("agent-jev-2", agent.user.username)
             self.assertEqual("Jev", agent.name)
             self.assertFalse(agent.user.api_tokens.exists())
             self.assertEqual(agent.user, copy.decisions.get(stage="title_abstract").user)
@@ -367,8 +361,8 @@ class TestRestore(ReviewBackupsTestCase):
         self.assertEqual(before, self.counts(self.review))
         self.assertEqual("Why", self.review.objective)
         self.assertEqual("Full text missing", self.review.prisma_not_retrieved.description)
-        with self.subTest(msg="the agent and its token stay"):
-            agent = ReviewAgent.objects.get(review=self.review)
+        with self.subTest(msg="the agent and its key stay"):
+            agent = Agent.objects.get(owner=self.owner)
             self.assertEqual(self.agent.agent.pk, agent.pk)
             self.assertTrue(agent.user.api_tokens.filter(pk=token.pk).exists())
             self.assertEqual(agent.user, self.review.decisions.get(stage="title_abstract").user)

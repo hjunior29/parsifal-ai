@@ -6,7 +6,7 @@ document at `/api/v1/openapi.json`.
 
 ## Basics
 
-- Authenticate with `Authorization: Bearer <token>` ([API tokens](/docs/api-tokens/))
+- Authenticate with `Authorization: Bearer <token>` ([API keys](/docs/api-tokens/))
   or with your browser session.
 - You see the reviews you take part in; a review you are not part of answers
   `404`. Operations reserved to the main author (delete, rename,

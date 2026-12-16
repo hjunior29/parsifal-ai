@@ -210,12 +210,29 @@ class Review(models.Model):
         return Keyword.objects.filter(review__id=self.id, synonym_of=None)
 
     def is_author_or_coauthor(self, user):
-        if user.id == self.author.id:
+        """Whether ``user`` works on the review: its main author, a co-author, or an agent of one of them."""
+        from parsifal.apps.accounts.models import principal
+
+        user = principal(user)
+        if user.id == self.author_id:
             return True
-        for co_author in self.co_authors.all():
-            if user.id == co_author.id:
-                return True
-        return False
+        return any(user.id == co_author.id for co_author in self.co_authors.all())
+
+    def is_owned_by(self, user):
+        """Whether ``user`` is the main author or one of the main author's agents (who act in its name)."""
+        from parsifal.apps.accounts.models import principal
+
+        return principal(user).id == self.author_id
+
+    def members(self):
+        """Who may record decisions in the review: the main author, co-authors, and the main author's active agents."""
+        from parsifal.apps.accounts.models import Agent
+
+        agents = [
+            agent.user
+            for agent in Agent.objects.filter(owner_id=self.author_id, user__is_active=True).select_related("user")
+        ]
+        return [self.author, *self.co_authors.order_by("first_name", "username"), *agents]
 
     def get_generic_search_string(self):
         try:
@@ -1050,33 +1067,6 @@ class StudyDecision(models.Model):
 
     def __str__(self):
         return f"{self.user.username}: {self.get_status_display()} ({self.get_stage_display()})"
-
-
-class ReviewAgent(models.Model):
-    """
-    An AI agent that works on one review as a co-author, with an account of its own so that everything it does is
-    attributed to it. The account belongs to the review: deleting the agent (or the review) deletes the account,
-    its tokens and everything stored under it.
-    """
-
-    review = models.ForeignKey(Review, on_delete=models.CASCADE, related_name="agents")
-    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="agent_of")
-    name = models.CharField(_("name"), max_length=50)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        verbose_name = _("review agent")
-        verbose_name_plural = _("review agents")
-        ordering = ("created_at", "pk")
-
-    def __str__(self):
-        return f"{self.name} ({self.user.username})"
-
-
-@receiver(post_delete, sender=ReviewAgent)
-def delete_agent_account(sender, instance, **kwargs):
-    """The agent's account never outlives its place in the review (also when the whole review is deleted)."""
-    User.objects.filter(pk=instance.user_id).delete()
 
 
 class ScreeningRun(models.Model):

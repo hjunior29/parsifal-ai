@@ -266,8 +266,10 @@ from before (`.sqlite3`) still restores the database alone.
 
 ## Connecting agents
 
-Create a token (Settings → API tokens, `init --token`, or
-`manage.py create_api_token --user admin`), then follow
+Create a key in Settings → API keys — for an agent (one per AI: Claude Code,
+Codex, …; it works on all your reviews and its decisions are its own) or
+acting as yourself; `init --token` and `manage.py create_api_token --user
+admin` print one that acts as the user — then follow
 [15-cli-and-mcp.md](15-cli-and-mcp.md):
 
 ```bash
@@ -280,7 +282,8 @@ claude mcp add parsifal -e PARSIFAL_URL=$PARSIFAL_URL -e PARSIFAL_TOKEN=$PARSIFA
 
 - Unique `SECRET_KEY`; `DEBUG=False`; explicit `ALLOWED_HOSTS`.
 - `PARSIFAL_HTTPS=True` behind TLS; keep sign-up closed unless needed.
-- Tokens are hashed at rest; revoke them from Settings → API tokens when a
+- Keys are hashed at rest and created only in the browser (a key cannot make
+  keys); revoke them, or deactivate the agent, in Settings → API keys when a
   machine is retired.
 - Nothing under the data directory is served as is: PDFs go through a route
   that checks review membership (or a signed bucket link that expires). The

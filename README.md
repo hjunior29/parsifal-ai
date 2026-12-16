@@ -111,8 +111,9 @@ tox
 ## API, CLI and agents
 
 Every operation of a review is available through a JSON API at `/api/v1/` (interactive docs at
-`/api/v1/docs`). Create a personal token under *Settings → API tokens* and call the API with
-`Authorization: Bearer <token>`.
+`/api/v1/docs`). Create a key under *Settings → API keys* — for an AI agent (Claude, Codex, …: an account of its own
+that works on all your reviews in your name, so its decisions are its own) or acting as yourself — and
+call the API with `Authorization: Bearer <key>`. Keys and agents are managed only in the browser.
 
 The `parsifal` command-line client wraps the whole API for scripts and AI coding agents:
 

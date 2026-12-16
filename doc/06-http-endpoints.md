@@ -55,7 +55,7 @@ Conventions used below:
 | Path | Guard | Purpose |
 |------|-------|---------|
 | `/docs/`, `/docs/<slug>/` | – | In-app documentation of the new features (phase 9). |
-| `/settings/tokens/`, `/settings/tokens/<id>/revoke/`, `/settings/tokens/<id>/delete/` (revoked only) | L | API tokens (phase 3). |
+| `/settings/tokens/`, `/settings/tokens/<id>/revoke/`, `/settings/tokens/<id>/delete/` (revoked only), `/settings/agents/<id>/` (deactivate, activate, delete) | L | API keys and agents (Settings → API keys). |
 | `/settings/integrations/` (save/test/remove the Jev key, default model from Jev's list), `/settings/integrations/models/` (POST `api_key`: JSON list of Jev's models for a key being typed) | L | Integrations. |
 | `/settings/library-access/` (POST `action` save with `address` — the proxy's or any page opened through it —, or remove) | L | Library access: the proxy behind the study window's *Via CAPES* link. |
 | `/api/v1/...` | token or session | JSON API — [14-api.md](14-api.md). |

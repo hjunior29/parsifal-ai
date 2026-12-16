@@ -30,7 +30,7 @@ class MainAuthorRequiredMixin(UserPassesTestMixin):
     """
 
     def test_func(self):
-        return self.review.author == self.request.user
+        return self.review.is_owned_by(self.request.user)
 
 
 class AuthorRequiredMixin(UserPassesTestMixin):

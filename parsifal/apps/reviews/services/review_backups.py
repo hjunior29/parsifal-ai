@@ -7,8 +7,8 @@ files, ``manifest.json`` with checksums).
 A backup is kept on the server in the review's list (the newest ``PARSIFAL_REVIEW_BACKUPS_KEEP``), downloaded,
 restored over the review (its current content is backed up first) or imported as a new review, here or in another
 Parsifal. People are matched by username: someone with no account here gets an inactive one with that username (no
-login), so their decisions, agreement and history stay theirs; AI agents come back as agents of the review, without
-tokens. Whoever imports a backup as a new review is its main author.
+login), so their decisions, agreement and history stay theirs; AI agents come back as agents of the main author
+(the one with that username, else a new one without keys). Whoever imports a backup as a new review is its main author.
 """
 
 import datetime
@@ -29,6 +29,8 @@ from django.db.models import DateField, DateTimeField, Q
 from django.utils import timezone
 from django.utils.text import slugify
 
+from parsifal.apps.accounts import agents as agent_services
+from parsifal.apps.accounts.models import Agent, principal
 from parsifal.apps.core.exceptions import ValidationError
 from parsifal.apps.core.models import StoredFile, files_storage
 from parsifal.apps.reviews.models import (
@@ -45,7 +47,6 @@ from parsifal.apps.reviews.models import (
     QualityQuestion,
     Question,
     Review,
-    ReviewAgent,
     ReviewBackup,
     ReviewEvent,
     ReviewTestSetArticle,
@@ -60,7 +61,6 @@ from parsifal.apps.reviews.models import (
 )
 from parsifal.apps.reviews.services import history
 from parsifal.apps.reviews.services._common import get_child
-from parsifal.apps.reviews.services.agents import _username_for
 from parsifal.apps.reviews.services.reviews import record_created, require_owner
 
 FORMAT = 1
@@ -145,9 +145,8 @@ def snapshot(review):
         "review": _row(review),
         "co_authors": list(review.co_authors.values_list("pk", flat=True)),
         "sources": [_row(source) for source in review.sources.all()],
-        "agents": [_row(agent) for agent in review.agents.all()],
     }
-    users = {review.author_id, *data["co_authors"], *(agent["user_id"] for agent in data["agents"])}
+    users = {review.author_id, *data["co_authors"]}
     for key, model, rows in CONTENT:
         objects = list(rows(review).order_by("pk"))
         data[key] = [_row(obj) for obj in objects]
@@ -171,6 +170,11 @@ def snapshot(review):
         row["articles"] = sorted(links.get(row["id"], ()))
         if row["actor_id"]:
             users.add(row["actor_id"])
+    # The agents among them (accounts of their own, which belong to a person, not to the review).
+    data["agents"] = [
+        {"user_id": agent.user_id, "name": agent.name}
+        for agent in Agent.objects.filter(user_id__in=users).order_by("user_id")
+    ]
     agents = {agent["user_id"] for agent in data["agents"]}
     data["users"] = [
         {
@@ -333,22 +337,19 @@ class _Import:
         """Each user of the backup: the account with that username here, else an inactive one; agents as agents."""
         users = self.map(User)
         agents = {agent["user_id"]: agent for agent in self.data["agents"]}
-        own_agents = {agent.user.username: agent.user for agent in self.review.agents.select_related("user")}
+        owner = self.review.author
+        own_agents = {agent.user.username.lower(): agent.user for agent in agent_services.list_agents(owner)}
         for person in self.data["users"]:
             if person["agent"]:
-                user = own_agents.get(person["username"])
+                user = own_agents.get(person["username"].lower())
                 if user is None:
-                    agent = agents[person["id"]]
+                    # One more agent of the main author, without keys (give it one in Settings → API keys).
+                    name = agents.get(person["id"], {}).get("name") or person["first_name"] or person["username"]
                     free = not User.objects.filter(username__iexact=person["username"]).exists()
-                    user = User(
-                        username=person["username"] if free else _username_for(agent["name"]),
-                        first_name=person["first_name"][:150],
-                        is_active=True,
-                    )
-                    user.set_unusable_password()
-                    user.save()
-                    self.review.co_authors.add(user)
-                    ReviewAgent.objects.create(review=self.review, user=user, name=agent["name"])
+                    user = agent_services.create_account(
+                        owner, name[: agent_services.NAME_LENGTH], username=person["username"] if free else None
+                    ).user
+                    own_agents[user.username.lower()] = user
             else:
                 user = User.objects.filter(username__iexact=person["username"]).first()
                 if user is None:
@@ -512,7 +513,7 @@ def _clear(review):
 def restore_backup(*, review, actor, backup_id):
     """
     Replace the review's content with a backup of its list (only the main author). The current content is backed up
-    first, into the list. The review keeps its name, main author, people and agents (their tokens too).
+    first, into the list. The review keeps its name, main author and people (agents belong to people).
     """
     backup = get_backup(review, actor, backup_id)
     with backup.file.open() as handle:
@@ -553,10 +554,11 @@ def import_review(*, actor, content):
     }
     name = slugify(data["review"]["name"]) or "literature-review"
     unique, index = name, 0
-    while Review.objects.filter(name=unique, author=actor).exists():
+    author = principal(actor)  # an agent imports in its owner's name
+    while Review.objects.filter(name=unique, author=author).exists():
         index += 1
         unique = f"{name}-{index}"
-    review = Review.objects.create(name=unique, author=actor, **fields)
+    review = Review.objects.create(name=unique, author=author, **fields)
     importer = _Import(review, data, archive, actor)
     importer.content()
     importer.rows("history", ReviewEvent)

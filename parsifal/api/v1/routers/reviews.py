@@ -9,9 +9,6 @@ from parsifal.api.deps import get_owned_review, get_review
 from parsifal.api.v1.schemas.common import UserOut
 from parsifal.api.v1.schemas.protocol import SourceOut
 from parsifal.api.v1.schemas.reviews import (
-    AgentCreatedOut,
-    AgentIn,
-    AgentOut,
     CodesOut,
     CodesStripIn,
     ProgressOut,
@@ -24,9 +21,10 @@ from parsifal.api.v1.schemas.reviews import (
     SelectionResetOut,
     WrittenCodeOut,
 )
+from parsifal.apps.accounts.models import principal
 from parsifal.apps.core.exceptions import ValidationError
 from parsifal.apps.reviews.models import Article, Review
-from parsifal.apps.reviews.services import agents, codes, history, progress, protocol, reviews, selection
+from parsifal.apps.reviews.services import codes, history, progress, protocol, reviews, selection
 
 router = Router(tags=["reviews"])
 
@@ -39,8 +37,8 @@ def sources_defaults(request):
 @router.get("/reviews", response=list[ReviewOut], operation_id="reviews_list")
 @paginate(LimitOffsetPagination)
 def reviews_list(request, author: str | None = None, name: str | None = None, q: str | None = None):
-    """Reviews the current user takes part in (every review for administrators)."""
-    user = request.auth
+    """Reviews the current user takes part in (an agent: those of its owner; every review for administrators)."""
+    user = principal(request.auth)
     queryset = Review.objects.select_related("author").prefetch_related("co_authors").order_by("-last_update")
     if not user.is_superuser:
         queryset = queryset.filter(Q(author=user) | Q(co_authors=user)).distinct()
@@ -176,59 +174,5 @@ def history_list(
 
 @router.get("/reviews/{int:review_id}/members", response=list[UserOut], operation_id="members_list")
 def members_list(request, review_id: int):
-    review = get_review(request, review_id)
-    return [review.author, *review.co_authors.order_by("username")]
-
-
-def _agent_out(agent, created=None):
-    data = dict(
-        id=agent.user_id,
-        name=agent.name,
-        username=agent.user.username,
-        created_at=agent.created_at,
-        **agents.stats(agent),
-    )
-    if created is not None:
-        return AgentCreatedOut(token=created.raw_key, **data)
-    return AgentOut(**data)
-
-
-@router.get("/reviews/{int:review_id}/agents", response=list[AgentOut], operation_id="agents_list")
-def agents_list(request, review_id: int):
-    """AI agents of the review, with how much each has recorded (what deleting it would remove)."""
-    return [_agent_out(agent) for agent in agents.list_agents(get_review(request, review_id))]
-
-
-@router.post("/reviews/{int:review_id}/agents", response={201: AgentCreatedOut}, operation_id="agents_create")
-def agents_create(request, review_id: int, payload: AgentIn):
-    """
-    Create an AI agent as co-author of the review (main author only): an account of its own with co-author
-    permissions and an API token. The token is in the response and is never shown again.
-    """
-    review = get_owned_review(request, review_id)
-    created = agents.create_agent(review=review, actor=request.auth, name=payload.name)
-    return 201, _agent_out(created.agent, created)
-
-
-@router.post(
-    "/reviews/{int:review_id}/agents/{int:agent_id}/token",
-    response=AgentCreatedOut,
-    operation_id="agents_new_token",
-)
-def agents_new_token(request, review_id: int, agent_id: int):
-    """Revoke every token of the agent and issue a new one (main author only); the new token is shown once."""
-    review = get_owned_review(request, review_id)
-    created = agents.new_token(review=review, actor=request.auth, agent_id=agent_id)
-    return _agent_out(created.agent, created)
-
-
-@router.delete("/reviews/{int:review_id}/agents/{int:agent_id}", response={204: None}, operation_id="agents_delete")
-def agents_delete(request, review_id: int, agent_id: int):
-    """
-    Delete the agent (main author only). PERMANENT: deletes its account, its API tokens and everything recorded
-    under it, namely its screening decisions, quality assessments and extracted data. Studies it imported stay
-    in the review, without an author.
-    """
-    review = get_owned_review(request, review_id)
-    agents.delete_agent(review=review, actor=request.auth, agent_id=agent_id)
-    return 204, None
+    """Who may record decisions in the review: the main author, co-authors and the main author's active agents."""
+    return get_review(request, review_id).members()

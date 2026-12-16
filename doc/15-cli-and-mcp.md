@@ -44,12 +44,12 @@ mirror the API parameters in kebab-case; `--review` accepts a numeric id or
 | Group | Commands |
 |-------|----------|
 | (root) | `me`, `me-update [--first-name --last-name --email --study-columns … --theme system|light|dark]`, `version`, `docs` (prints the workflow guide), `config show|set` |
-| `token` | `list`, `create --name`, `revoke --id`, `delete --id` (revoked only) |
+| `token` | `list` (the keys of the account in use; keys are created and revoked only in the browser, Settings → API keys) |
 | `user` | `list`, `create --username --email [--password …]` (administrators) |
 | `review` | `list [--author --name --q --limit --offset --all]`, `create`, `get`, `overview`, `progress`, `update`, `delete`, `rename --name`, `reset-selection [--reviewer-ids U …]` (every study but duplicates unclassified, the chosen reviewers' decisions deleted; asks for confirmation), `import --file BACKUP` (a new review from a review backup); `review backup list|create|upload --file|download --id -o FILE|restore --id|delete --id` (backups of one review on the server) |
 | `member` | `list` |
 | `history` | `list [--area --action --actor --via --article-id --since --until --q --amendments --limit --offset --all]` (the review's History, newest first) |
-| `agent` | `list`, `create --name`, `new-token --id`, `delete --id` (permanent: account, tokens, decisions, quality assessments and extracted data; imported studies and classifications stay) |
+| `agent` | `list` (the agents of the person you act for and what each recorded; created, deactivated and deleted only in the browser) |
 | `question` | `list`, `create --description [--parent-id]`, `update --id`, `delete --id`, `reorder --ids …` |
 | `keyword` | `list`, `create --description [--related-to P|I|C|O] [--synonyms …]`, `update --id`, `delete --id`, `import-picoc` |
 | `search-string` | `get`, `set --search-string`, `generate` |

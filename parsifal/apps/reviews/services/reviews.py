@@ -67,7 +67,7 @@ def require_member(review, user):
 
 
 def require_owner(review, user):
-    if review.author_id != user.id:
+    if not review.is_owned_by(user):
         raise PermissionDenied("Only the main author can do this.")
     return review
 
@@ -121,8 +121,11 @@ def create_review(*, actor, title, description=""):
     require(title, field="title")
     check_length(title, 255, field="title")
     check_length(description, 500, field="description")
+    from parsifal.apps.accounts.models import principal
+
+    author = principal(actor)  # an agent creates the review in its owner's name; the history names the agent
     review = Review.objects.create(
-        author=actor, title=title, description=description or "", name=unique_review_name(actor, title)
+        author=author, title=title, description=description or "", name=unique_review_name(author, title)
     )
     record_created(review, actor)
     return review

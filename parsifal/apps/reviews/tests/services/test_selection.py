@@ -1,10 +1,11 @@
 from django.test import TestCase
 from django.utils import timezone
 
+from parsifal.apps.accounts import agents
 from parsifal.apps.authentication.tests.factories import UserFactory
 from parsifal.apps.core.exceptions import NotFound, PermissionDenied, ValidationError
 from parsifal.apps.reviews.models import Article, ScreeningResult, ScreeningRun, SelectionCriteria, StudyDecision
-from parsifal.apps.reviews.services import agents, decisions, selection
+from parsifal.apps.reviews.services import decisions, selection
 from parsifal.apps.reviews.tests.factories import ArticleFactory, ReviewFactory, SourceFactory
 
 
@@ -15,7 +16,7 @@ class SelectionResetTestCase(TestCase):
         cls.co_author = UserFactory(username="b-co-author")
         cls.review = ReviewFactory(sources=[cls.source], co_authors=[cls.co_author])
         cls.owner = cls.review.author
-        cls.bot = agents.create_agent(review=cls.review, actor=cls.owner, name="Screener").agent.user
+        cls.bot = agents.create_key(cls.owner, name="Screener", agent_name="Screener").agent.user
         cls.criterion = SelectionCriteria.objects.create(review=cls.review, criteria_type="E", description="Out")
 
     def setUp(self):

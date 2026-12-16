@@ -2,7 +2,7 @@
 
 {% load i18n %}
 
-{% block title %}{% trans "API tokens" %} · Parsifal{% endblock %}
+{% block title %}{% trans "API keys" %} · Parsifal{% endblock %}
 
 {% block content %}
   <div class="row">
@@ -11,15 +11,18 @@
     </div>
     <div class="col-md-9">
 
-      {% if new_token_key %}
+      {% if created %}
         <div class="panel panel-success">
           <div class="panel-heading">
-            <h3 class="panel-title">{% trans "New token" %}: {{ new_token.name }}</h3>
+            <h3 class="panel-title">
+              {% trans "New key" %}: {{ created.token.name }}
+              {% if created.agent %}· {% blocktrans with name=created.agent.name username=created.agent.user.username %}agent {{ name }} ({{ username }}){% endblocktrans %}{% else %}· {% trans "acts as you" %}{% endif %}
+            </h3>
           </div>
           <div class="panel-body">
-            <p>{% trans "Copy this token now. For security reasons it is stored hashed and cannot be displayed again." %}</p>
-            <pre id="new-token" style="white-space: pre-wrap; word-break: break-all;">{{ new_token_key }}</pre>
-            <p class="text-muted"><small>{% trans "Use it as" %} <code>Authorization: Bearer {{ new_token_key|slice:":12" }}…</code> {% trans "or set" %} <code>PARSIFAL_TOKEN</code> {% trans "for the CLI and MCP server." %}</small></p>
+            <p>{% trans "Copy this key now. For security reasons it is stored hashed and cannot be displayed again." %}</p>
+            <pre id="new-token" style="white-space: pre-wrap; word-break: break-all;">{{ created.raw_key }}</pre>
+            <p class="text-muted"><small>{% trans "Use it as" %} <code>Authorization: Bearer {{ created.raw_key|slice:":12" }}…</code> {% trans "or set" %} <code>PARSIFAL_TOKEN</code> {% trans "for the CLI and MCP server." %}</small></p>
           </div>
         </div>
       {% endif %}
@@ -28,66 +31,71 @@
         {% csrf_token %}
         <div class="panel panel-default">
           <div class="panel-heading">
-            <h3 class="panel-title">{% trans "Create an API token" %}</h3>
+            <h3 class="panel-title">{% trans "Create an API key" %}</h3>
           </div>
           <div class="panel-body">
-            <p class="text-muted">{% trans "Tokens let scripts and AI agents use the JSON API on your behalf, with exactly your permissions on each review." %}</p>
+            <p class="text-muted">{% trans "Keys let Claude Code, Codex, scripts and the CLI use the JSON API, CLI and MCP server. Each one works on all your reviews: it can create, change and delete reviews and everything in them. Give each AI its own agent, so what it records is its own and counts as one more reviewer. Keys and agents can be managed only here: a key cannot create keys." %}</p>
             {% include 'form_vertical.html' with form=form %}
           </div>
           <div class="panel-footer">
-            <button type="submit" class="btn btn-success">{% trans "Create token" %}</button>
+            <button type="submit" class="btn btn-success">{% trans "Create key" %}</button>
           </div>
         </div>
       </form>
 
       <div class="panel panel-default">
         <div class="panel-heading">
-          <h3 class="panel-title">{% trans "Your tokens" %}</h3>
+          <h3 class="panel-title">{% trans "AI agents" %}</h3>
         </div>
-        <table class="table table-v-align-middle">
-          <thead>
-            <tr>
-              <th>{% trans "Name" %}</th>
-              <th>{% trans "Prefix" %}</th>
-              <th>{% trans "Created" %}</th>
-              <th>{% trans "Last used" %}</th>
-              <th>{% trans "Status" %}</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for token in tokens %}
-              <tr>
-                <td>{{ token.name }}</td>
-                <td><code>{{ token.prefix }}…</code></td>
-                <td>{{ token.created_at|date:"SHORT_DATETIME_FORMAT" }}</td>
-                <td>{% if token.last_used_at %}{{ token.last_used_at|date:"SHORT_DATETIME_FORMAT" }}{% else %}<span class="text-muted">{% trans "never" %}</span>{% endif %}</td>
-                <td>
-                  {% if token.is_active %}
-                    <span class="label label-success">{% trans "active" %}</span>
-                  {% else %}
-                    <span class="label label-default">{% trans "revoked" %}</span>
-                  {% endif %}
-                </td>
-                <td class="text-right">
-                  {% if token.is_active %}
-                    <form action="{% url 'settings:token_revoke' token.pk %}" method="post" style="display: inline;">
-                      {% csrf_token %}
-                      <button type="submit" class="btn btn-danger btn-sm">{% trans "Revoke" %}</button>
-                    </form>
-                  {% else %}
-                    <form action="{% url 'settings:token_delete' token.pk %}" method="post" style="display: inline;" class="js-confirm" data-confirm="{% blocktrans with name=token.name %}Delete the token {{ name }} for good? It is already revoked; this only removes it from the list.{% endblocktrans %}">
-                      {% csrf_token %}
-                      <button type="submit" class="btn btn-default btn-sm"><span class="glyphicon glyphicon-trash"></span> {% trans "Delete" %}</button>
-                    </form>
-                  {% endif %}
-                </td>
-              </tr>
-            {% empty %}
-              <tr><td colspan="6" class="text-muted">{% trans "You have no API tokens yet." %}</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
+        {% for row in agents %}
+          <div class="panel-body" style="border-top: 1px solid #ddd;">
+            <div class="clearfix">
+              <div class="pull-left">
+                <strong>{{ row.agent.name }}</strong> <small class="text-muted">({{ row.agent.user.username }})</small>
+                {% if row.agent.is_active %}<span class="label label-success">{% trans "active" %}</span>{% else %}<span class="label label-default">{% trans "deactivated" %}</span>{% endif %}
+                <br>
+                <small class="text-muted">
+                  {% blocktrans with decisions=row.stats.decisions quality=row.stats.quality_assessments extractions=row.stats.data_extractions reviews=row.stats.reviews|length %}Recorded so far: {{ decisions }} decisions, {{ quality }} quality assessments, {{ extractions }} data extractions, in {{ reviews }} reviews.{% endblocktrans %}
+                </small>
+              </div>
+              <div class="pull-right" style="white-space: nowrap;">
+                {% if row.agent.is_active %}
+                  <form action="{% url 'settings:agent_action' row.agent.pk %}" method="post" style="display: inline;" class="js-confirm" data-confirm="{% blocktrans with name=row.agent.name %}Deactivate the agent {{ name }}? Its keys stop working at once; everything it recorded stays.{% endblocktrans %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="deactivate">
+                    <button type="submit" class="btn btn-default btn-sm">{% trans "Deactivate" %}</button>
+                  </form>
+                {% else %}
+                  <form action="{% url 'settings:agent_action' row.agent.pk %}" method="post" style="display: inline;">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="activate">
+                    <button type="submit" class="btn btn-default btn-sm">{% trans "Activate" %}</button>
+                  </form>
+                {% endif %}
+                <form action="{% url 'settings:agent_action' row.agent.pk %}" method="post" style="display: inline;" class="js-confirm" data-confirm="{% blocktrans with name=row.agent.name %}Delete the agent {{ name }}?{% endblocktrans %}
+
+{{ deletion_warning }}{% for review_id, counts in row.stats.reviews.items %}
+· {{ counts.title }}: {% blocktrans with decisions=counts.decisions quality=counts.quality_assessments extractions=counts.data_extractions %}{{ decisions }} decisions, {{ quality }} quality assessments, {{ extractions }} data extractions{% endblocktrans %}{% endfor %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="delete">
+                  <button type="submit" class="btn btn-danger btn-sm"><span class="glyphicon glyphicon-trash"></span> {% trans "Delete agent" %}</button>
+                </form>
+              </div>
+            </div>
+            {% include "accounts/includes/key_table.html" with tokens=row.keys %}
+          </div>
+        {% empty %}
+          <div class="panel-body text-muted">{% trans "You have no AI agents yet: create a key for a new agent above." %}</div>
+        {% endfor %}
+      </div>
+
+      <div class="panel panel-default">
+        <div class="panel-heading">
+          <h3 class="panel-title">{% trans "Keys that act as you" %}</h3>
+        </div>
+        <div class="panel-body">
+          {% include "accounts/includes/key_table.html" with tokens=tokens %}
+        </div>
       </div>
 
       <script>
@@ -96,6 +104,17 @@
             if (!window.confirm(form.dataset.confirm)) { event.preventDefault(); }
           });
         });
+        (function () {
+          var name = document.getElementById("id_agent_name");
+          if (!name) { return; }
+          var group = name.closest(".form-group") || name.parentNode;
+          function sync() {
+            var checked = document.querySelector("input[name=holder]:checked");
+            group.style.display = checked && checked.value === "new" ? "" : "none";
+          }
+          document.querySelectorAll("input[name=holder]").forEach(function (input) { input.addEventListener("change", sync); });
+          sync();
+        })();
       </script>
 
     </div>

@@ -15,7 +15,7 @@ assessment, data extraction and the exports. These pages document only what was 
 | Area | What changed | Read |
 |------|--------------|------|
 | Deployment | Single container or process, SQLite database, one data directory, backups | [Self-hosting](/docs/self-hosting/) |
-| Accounts | Closed by default: the administrator creates accounts and the main author creates AI agents as co-authors of a review; no public profiles; personal API tokens | [API tokens](/docs/api-tokens/) |
+| Accounts | Closed by default: the administrator creates accounts; each person creates AI agents (Claude, Codex, …) that work on all their reviews, and API keys, in Settings → API keys; no public profiles | [API keys](/docs/api-tokens/) |
 | Theme | *Settings → Profile → Theme*: the system's (light or dark, as the device is set), light or dark | `me-update --theme` |
 | Backups | *Review settings → Backups*: back the review up (everything of it, PDFs included) into a list kept on the server, download, restore over the review or delete; *New review → Import a review backup* creates a review from one, here or in another Parsifal | `review backup …`, `review import` |
 | AI screening | *Screen with AI* (Jev): reject by exclusion criteria, accept by inclusion criteria, or both in one run, with per-criterion thresholds, per-round screening, AI relevance percentage and resumable runs | [Exclude, include and screen with AI (Jev)](/docs/ai-screening/) |

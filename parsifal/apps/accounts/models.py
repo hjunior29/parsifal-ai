@@ -2,7 +2,10 @@ import hashlib
 import secrets
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -145,3 +148,64 @@ class LibraryAccess(models.Model):
 
     def __str__(self):
         return f"{self.proxy} ({self.user})"
+
+
+class Agent(models.Model):
+    """
+    An AI agent of a person (Claude Code, Codex, …): an account of its own (``agent-<name>``, no password) that works
+    in its owner's name on every review of the owner, with the owner's permissions, through its API keys. What it
+    does is attributed to it, so its screening decisions are those of one more reviewer. Created, given keys,
+    deactivated and deleted only in the browser (Settings → API keys).
+    """
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="agents", verbose_name=_("owner")
+    )
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="agent", verbose_name=_("account")
+    )
+    name = models.CharField(_("name"), max_length=50)
+    created_at = models.DateTimeField(_("created at"), auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("agent")
+        verbose_name_plural = _("agents")
+        ordering = ("created_at", "pk")
+
+    def __str__(self):
+        return f"{self.name} ({self.user.username})"
+
+    @property
+    def is_active(self):
+        return self.user.is_active
+
+
+@receiver(post_delete, sender=Agent)
+def delete_agent_account(sender, instance, **kwargs):
+    """The agent's account never outlives the agent (also when its owner is deleted)."""
+    get_user_model().objects.filter(pk=instance.user_id).delete()
+
+
+def agent_of(user):
+    """The ``Agent`` behind ``user``, or None for a person."""
+    if user is None or not getattr(user, "pk", None):
+        return None
+    cached = getattr(user, "_parsifal_agent", False)
+    if cached is False:
+        try:
+            cached = Agent.objects.select_related("owner").get(user_id=user.pk)
+        except Agent.DoesNotExist:
+            cached = None
+        user._parsifal_agent = cached
+    return cached
+
+
+def principal(user):
+    """Whom ``user`` acts for: an agent's owner, else ``user`` itself. Permissions and ownership go by it."""
+    agent = agent_of(user)
+    return agent.owner if agent else user
+
+
+def agent_user_ids():
+    """The accounts of every agent (decisions by them count as automation, e.g. in the PRISMA diagram)."""
+    return set(Agent.objects.values_list("user_id", flat=True))

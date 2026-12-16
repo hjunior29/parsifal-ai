@@ -4,13 +4,13 @@ from collections import Counter
 
 from django.db.models import Count, Q, Sum
 
+from parsifal.apps.accounts.models import agent_user_ids
 from parsifal.apps.core.exceptions import ValidationError
 from parsifal.apps.reviews.models import (
     Article,
     DataExtraction,
     DataExtractionField,
     QualityAssessment,
-    ReviewAgent,
     ReviewEvent,
     SearchSession,
     SelectionCriteria,
@@ -347,7 +347,7 @@ def prisma(review):
     the latest rejection; a study rejected without a decision at a round counts at the title and abstract.
     """
     screening = [stage for stage in review.stages() if stage != StudyDecision.FULL_TEXT]
-    agents = set(ReviewAgent.objects.filter(review=review).values_list("user_id", flat=True))
+    agents = agent_user_ids()
     rejected_by_agents, decided_by_people = set(), set()
     rejected_at = {}  # study → the latest screening round where it was rejected
     for article_id, user_id, status, stage in (

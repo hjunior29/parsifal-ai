@@ -7,6 +7,9 @@ from parsifal.api.v1.schemas.common import UserOut
 
 class MeOut(UserOut):
     active_tokens: int
+    # For an agent's key: the agent's name and the username of the person it works for (on all of whose reviews).
+    agent_name: str | None = None
+    acts_for: str | None = None
     # The columns of the study list on Study Selection, in order (star, bibtex_key, title, author, journal, year,
     # source, doi, document_type, language, publisher, criteria, ai_relevance, created_by, created_at, updated_by,
     # updated_at, status).
@@ -41,12 +44,17 @@ class TokenOut(Schema):
     revoked_at: datetime | None = None
 
 
-class TokenCreateIn(Schema):
+class AgentOut(Schema):
+    id: int
+    user_id: int  # the agent's account: decisions and history name it
     name: str
-
-
-class TokenCreatedOut(TokenOut):
-    key: str
+    username: str
+    is_active: bool
+    created_at: datetime
+    decisions: int
+    quality_assessments: int
+    data_extractions: int
+    active_keys: int
 
 
 class LibraryAccessIn(Schema):

@@ -7,6 +7,7 @@ from django.urls import reverse as r
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
+from parsifal.apps.accounts.models import agent_user_ids
 from parsifal.apps.core.exceptions import DomainError
 from parsifal.apps.reviews.conducting.views import _paginate
 from parsifal.apps.reviews.decorators import author_required, main_author_required
@@ -199,6 +200,6 @@ def review_history(request, username, review_name):
         actions=ReviewEvent.ACTIONS,
         vias=ReviewEvent.VIA,
         actors=history.actors(review),
-        agents=set(review.agents.values_list("user_id", flat=True)),
+        agents=agent_user_ids(),
     )
     return render(request, "reviews/history.html", context)

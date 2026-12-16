@@ -1,81 +1,65 @@
-from parsifal.api.tests.base import API, ApiTestCase
+from django.test import Client
+
+from parsifal.api.tests.base import ApiTestCase
+from parsifal.apps.accounts import agents
 from parsifal.apps.accounts.models import ApiToken
-from parsifal.apps.reviews.models import Article, StudyDecision
-from parsifal.apps.reviews.tests.factories import ArticleFactory
+from parsifal.apps.reviews.models import Article, Review, StudyDecision
+from parsifal.apps.reviews.tests.factories import ArticleFactory, ReviewFactory
 
 
 class TestAgentsApi(ApiTestCase):
-    def create(self, name="Screening bot"):
-        response = self.api("post", self.review_path("/agents"), {"name": name})
-        self.assertEqual(201, response.status_code, response.content)
-        return response.json()
+    def setUp(self):
+        super().setUp()
+        self.created = agents.create_key(self.author, name="laptop", agent_name="Claude")
+        self.as_agent = Client(headers={"Authorization": f"Bearer {self.created.raw_key}"})
 
-    def test_create_list_and_token_is_shown_once(self):
-        agent = self.create()
-        self.assertEqual(("Screening bot", "agent-screening-bot"), (agent["name"], agent["username"]))
-        self.assertTrue(agent["token"].startswith("pfl_"))
-        listed = self.api("get", self.review_path("/agents")).json()
-        self.assertEqual(1, len(listed))
-        self.assertNotIn("token", listed[0])
+    def test_me_says_whom_the_agent_acts_for(self):
+        me = self.api("get", "/me", client=self.as_agent).json()
         self.assertEqual(
-            {"decisions": 0, "quality_assessments": 0, "data_extractions": 0, "active_tokens": 1},
-            {key: listed[0][key] for key in ("decisions", "quality_assessments", "data_extractions", "active_tokens")},
+            ("agent-claude", "Claude", self.author.username), (me["username"], me["agent_name"], me["acts_for"])
         )
-        members = [m["username"] for m in self.api("get", self.review_path("/members")).json()]
-        self.assertIn("agent-screening-bot", members)
+        mine = self.api("get", "/me").json()
+        self.assertEqual((None, None), (mine["agent_name"], mine["acts_for"]))
 
-    def test_the_agent_works_with_its_own_token_and_is_attributed(self):
-        agent = self.create()
-        from django.test import Client
+    def test_agents_are_listed_for_the_owner_and_its_agents(self):
+        for client in (self.client, self.as_agent):
+            listed = self.api("get", "/agents", client=client).json()
+            self.assertEqual(["agent-claude"], [agent["username"] for agent in listed])
+            self.assertEqual(1, listed[0]["active_keys"])
+            self.assertNotIn("key", listed[0])
+        self.assertEqual([], self.api("get", "/agents", client=self.client_for(self.outsider)).json())
 
-        as_agent = Client(headers={"Authorization": f"Bearer {agent['token']}"})
+    def test_keys_and_agents_cannot_be_created_through_the_api(self):
+        for client in (self.client, self.as_agent):
+            for path in ("/tokens", "/agents", self.review_path("/agents")):
+                self.assertIn(self.api("post", path, {"name": "Child"}, client=client).status_code, (404, 405), path)
+        self.assertEqual(1, ApiToken.objects.filter(user=self.created.agent.user).count())
+
+    def test_the_agent_works_on_every_review_of_its_owner_and_is_attributed(self):
+        other = ReviewFactory(author=self.author)
+        foreign = ReviewFactory()
+        listed = {row["id"] for row in self.api("get", "/reviews", client=self.as_agent).json()["items"]}
+        self.assertEqual({self.review.pk, other.pk}, listed)
+        self.assertEqual(404, self.api("get", f"/reviews/{foreign.pk}", client=self.as_agent).status_code)
+
         article = ArticleFactory(review=self.review, source=self.source)
         response = self.api(
-            "post", self.review_path("/decisions"), {"ids": [article.pk], "status": "A"}, client=as_agent
+            "post", self.review_path("/decisions"), {"ids": [article.pk], "status": "A"}, client=self.as_agent
         )
         self.assertEqual(200, response.status_code, response.content)
-        self.assertEqual(agent["id"], StudyDecision.objects.get().user_id)
+        self.assertEqual(self.created.agent.user, StudyDecision.objects.get().user)
         self.assertEqual(Article.UNCLASSIFIED, Article.objects.get(pk=article.pk).status)
-        with self.subTest(msg="an agent cannot manage agents or delete the review"):
-            self.assertEqual(
-                403, self.api("post", self.review_path("/agents"), {"name": "Child"}, client=as_agent).status_code
-            )
-            self.assertEqual(
-                403,
-                self.api("delete", self.review_path(f"/agents/{agent['id']}"), client=as_agent).status_code,
-            )
-            self.assertEqual(403, self.api("delete", self.review_path(), client=as_agent).status_code)
+        members = [m["username"] for m in self.api("get", self.review_path("/members"), client=self.as_agent).json()]
+        self.assertIn("agent-claude", members)
 
-    def test_new_token(self):
-        agent = self.create()
-        renewed = self.api("post", self.review_path(f"/agents/{agent['id']}/token"))
-        self.assertEqual(200, renewed.status_code)
-        self.assertNotEqual(agent["token"], renewed.json()["token"])
-        self.assertIsNone(ApiToken.objects.authenticate(agent["token"]))
-        self.assertIsNotNone(ApiToken.objects.authenticate(renewed.json()["token"]))
+    def test_the_agent_creates_and_deletes_reviews_in_its_owners_name(self):
+        response = self.api("post", "/reviews", {"title": "By Claude"}, client=self.as_agent)
+        self.assertEqual(201, response.status_code, response.content)
+        review = Review.objects.get(pk=response.json()["id"])
+        self.assertEqual(self.author, review.author)
+        self.assertEqual(204, self.api("delete", f"/reviews/{review.pk}", client=self.as_agent).status_code)
+        self.assertFalse(Review.objects.filter(pk=review.pk).exists())
 
-    def test_delete_is_permanent_and_scoped(self):
-        agent = self.create()
-        with self.subTest(msg="co-author and outsider cannot"):
-            self.assertEqual(
-                403,
-                self.api(
-                    "delete", self.review_path(f"/agents/{agent['id']}"), client=self.client_for(self.co_author)
-                ).status_code,
-            )
-            self.assertEqual(
-                404,
-                self.api(
-                    "delete", self.review_path(f"/agents/{agent['id']}"), client=self.client_for(self.outsider)
-                ).status_code,
-            )
-        with self.subTest(msg="owner deletes the account and the token stops working"):
-            self.assertEqual(204, self.api("delete", self.review_path(f"/agents/{agent['id']}")).status_code)
-            self.assertIsNone(ApiToken.objects.authenticate(agent["token"]))
-            self.assertEqual([], self.api("get", self.review_path("/agents")).json())
-            self.assertEqual(404, self.api("delete", self.review_path(f"/agents/{agent['id']}")).status_code)
-
-    def test_validation(self):
-        self.assertEqual(422, self.api("post", self.review_path("/agents"), {"name": "  "}).status_code)
-        self.assertEqual(422, self.api("post", self.review_path("/agents"), {"name": "x" * 51}).status_code)
-        self.assertTrue(API)
+    def test_a_deactivated_agent_is_locked_out(self):
+        agents.deactivate(self.author, self.created.agent.pk)
+        self.assertEqual(401, self.api("get", "/me", client=self.as_agent).status_code)
