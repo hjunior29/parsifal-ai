@@ -76,7 +76,11 @@
             {% csrf_token %}
             <input type="hidden" name="action" value="upload">
             <div class="form-group">
-              <input type="file" name="file" accept=".gz,.tar.gz,application/gzip" required>
+              <div class="drop-area js-drop">
+                <div class="drop-area-hint"><span class="glyphicon glyphicon-cloud-upload"></span> Drag the backup (.tar.gz) here, or choose it:</div>
+                <input type="file" name="file" accept=".gz,.tar.gz,application/gzip" required>
+                <span class="drop-area-name js-drop-name"></span>
+              </div>
             </div>
             <button type="submit" class="btn btn-default btn-sm">{% trans "Add to the list" %}</button>
           </form>

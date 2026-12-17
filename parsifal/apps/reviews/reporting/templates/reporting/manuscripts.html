@@ -86,7 +86,11 @@
           <input type="hidden" name="manuscript-id" value="{{ manuscript.pk }}">
           <div class="form-group">
             <label class="sr-only" for="manuscript-file-{{ manuscript.pk }}">File</label>
-            <input type="file" name="file" id="manuscript-file-{{ manuscript.pk }}" accept="{{ accept }}" required>
+            <div class="drop-area js-drop">
+              <div class="drop-area-hint"><span class="glyphicon glyphicon-cloud-upload"></span> Drag the new version here, or choose it:</div>
+              <input type="file" name="file" id="manuscript-file-{{ manuscript.pk }}" accept="{{ accept }}" required>
+              <span class="drop-area-name js-drop-name"></span>
+            </div>
           </div>
           <div class="form-group">
             <label class="sr-only" for="manuscript-notes-{{ manuscript.pk }}">What changed</label>

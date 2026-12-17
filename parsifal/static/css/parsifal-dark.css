@@ -507,3 +507,38 @@ html.theme-dark {
   background-color: #383d42;
   color: #ffffff;
 }
+
+/* Drag and drop of files */
+
+.theme-dark .drop-area {
+  border-color: #50575d;
+  background-color: #25292d;
+}
+
+.theme-dark .drop-area-hint {
+  color: #8f969c;
+}
+
+.theme-dark .drop-area.drop-over {
+  border-color: #4f86b8;
+  background-color: #23303c;
+}
+
+.theme-dark [data-drop-hint].drop-over:not(tr)::after {
+  border-color: #4f86b8;
+  background-color: rgba(30, 40, 50, 0.92);
+  color: #9cc4ea;
+}
+
+.theme-dark tr.drop-over > td {
+  background-color: #23303c !important;
+  box-shadow: inset 0 2px 0 #4f86b8, inset 0 -2px 0 #4f86b8;
+}
+
+.theme-dark tr.drop-done > td {
+  background-color: #1f3a26 !important;
+}
+
+.theme-dark .pdf-drop .glyphicon-cloud-upload {
+  color: #6f767c;
+}

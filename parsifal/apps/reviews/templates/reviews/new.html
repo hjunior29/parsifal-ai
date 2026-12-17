@@ -23,7 +23,11 @@
   <form method="post" action="{% url 'reviews:import_review' %}" enctype="multipart/form-data">
     {% csrf_token %}
     <div class="form-group">
-      <input type="file" name="file" accept=".gz,.tar.gz,application/gzip" required>
+      <div class="drop-area js-drop">
+        <div class="drop-area-hint"><span class="glyphicon glyphicon-cloud-upload"></span> Drag the review backup (.tar.gz) here, or choose it:</div>
+        <input type="file" name="file" accept=".gz,.tar.gz,application/gzip" required>
+        <span class="drop-area-name js-drop-name"></span>
+      </div>
       <p class="help-block">
         A backup downloaded from Review settings → Backups, here or in another Parsifal: the review comes back with
         everything it had, and you are its main author. Its people are matched by username; those without an account

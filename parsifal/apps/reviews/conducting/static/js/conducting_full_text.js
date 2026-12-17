@@ -2,7 +2,8 @@
    Extraction): the PDF is framed only when the tab is shown, and it is uploaded or removed in place.
 
    $.parsifal.fullText({window: the modal, tab: the tab pane's id ("#tab-full-text"), ids: a function giving the
-   review's id, the study's id and the csrf token}) binds it and returns {loadFrame}. */
+   review's id, the study's id and the csrf token}) binds it and returns {loadFrame}. A PDF dragged onto any part of
+   the window is uploaded to the study shown, as if chosen with the button (replacing one asks first). */
 (function ($) {
 
   'use strict';
@@ -47,7 +48,40 @@
       });
     }
 
+    function upload(file) {
+      var area = $window.find("#article-pdf");
+      var maxMb = parseInt(area.attr("data-max-mb"), 10);
+      if (maxMb && file.size > maxMb * 1024 * 1024) {
+        $.parsifal.alert("Could not upload the PDF", "The PDF is larger than " + maxMb + " MB.");
+        return;
+      }
+      var data = new FormData();
+      data.append("pdf", file);
+      post('/reviews/conducting/article_pdf/upload/', data, "Could not upload the PDF");
+    }
+
     $window.on("shown.bs.tab", "a[href='" + options.tab + "']", loadFrame);
+
+    $.parsifal.dropFiles("#" + $window.attr("id") + " .modal-content", {
+      accept: ".pdf,application/pdf",
+      hint: "Drop to attach this PDF to the study",
+      onFile: function (file) {
+        if (!$window.find("#article-pdf").length) { return; }  // the study is still loading
+        if ($window.find("#article-pdf").attr("data-has-pdf") === "1" &&
+            !confirm("This study has a PDF already. Replace it with “" + file.name + "”?")) {
+          return;
+        }
+        $window.find("a[href='" + options.tab + "']").tab("show");
+        upload(file);
+      }
+    });
+
+    $window.on("keydown", ".js-choose-pdf[role=button]", function (event) {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        $(this).click();
+      }
+    });
 
     $window.on("click", ".js-choose-pdf", function () {
       $window.find(".js-pdf-file").val("").click();
@@ -55,9 +89,7 @@
 
     $window.on("change", ".js-pdf-file", function () {
       if (this.files.length) {
-        var data = new FormData();
-        data.append("pdf", this.files[0]);
-        post('/reviews/conducting/article_pdf/upload/', data, "Could not upload the PDF");
+        upload(this.files[0]);
       }
     });
 

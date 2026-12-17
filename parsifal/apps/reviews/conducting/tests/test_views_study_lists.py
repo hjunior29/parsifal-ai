@@ -189,7 +189,9 @@ class TestStudyWindow(TemporaryFilesMixin, StudyListsTestCase):
         self.assertNotContains(response, 'name="status"')  # nothing here screens it
         self.assertNotContains(response, "selection_criteria")
         self.assertContains(response, '<li role="presentation" class="active">', html=False)
-        self.assertContains(response, "Upload PDF")  # the full text may come now
+        self.assertContains(response, "Choose the PDF")  # the full text may come now
+        self.assertContains(response, "Drag its PDF here")  # or be dropped on the window
+        self.assertContains(response, 'data-has-pdf="0"')
 
     def test_it_opens_on_the_full_text_when_there_is_one(self):
         article = self.articles[1]

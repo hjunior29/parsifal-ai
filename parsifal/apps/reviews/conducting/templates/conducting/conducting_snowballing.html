@@ -136,7 +136,11 @@
           </div>
           <div class="form-group">
             <label for="snowballing-file" class="control-label">BibTeX file</label>
-            <input type="file" id="snowballing-file" name="bibtex" accept=".bib,.bibtex">
+            <div class="drop-area js-drop">
+              <div class="drop-area-hint"><span class="glyphicon glyphicon-cloud-upload"></span> Drag the BibTeX file here, or choose it:</div>
+              <input type="file" id="snowballing-file" name="bibtex" accept=".bib,.bibtex">
+              <span class="drop-area-name js-drop-name"></span>
+            </div>
             <div class="checkbox">
               <label><input type="checkbox" name="none-found" class="js-none-found"> The tool listed none</label>
             </div>

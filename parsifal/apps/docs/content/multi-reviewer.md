@@ -65,6 +65,12 @@ narrows the list (and), and the values ticked in one chip widen it (or).
 For example, *Status: Unclassified* with *Full text (PDF): missing* lists the
 studies still to screen whose PDF is not uploaded yet.
 
+To attach a PDF, drag it onto the study's row in the list (the row flashes,
+and with *Full text (PDF): missing* the study leaves the list), or onto the
+open study's window; its *Full text* tab takes a click too. Drag the file
+from the browser's downloads list or from the Finder: a PDF's tab or link
+carries no file, download it first.
+
 | Group | Filters |
 |-------|---------|
 | Selection | status (several), criterion (one, *any inclusion*, *any exclusion* or *none*), reviewers disagree |

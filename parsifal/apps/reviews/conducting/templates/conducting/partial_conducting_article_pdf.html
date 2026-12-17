@@ -2,7 +2,7 @@
   Full text tab of the article modal: the study's PDF, shown by the browser's own viewer, or the field to upload it.
   Rendered by article_details and re-rendered after an upload or a removal. The frame loads only when the tab opens.
 {% endcomment %}
-<div id="article-pdf" data-article-id="{{ article.id }}">
+<div id="article-pdf" data-article-id="{{ article.id }}" data-has-pdf="{% if article.pdf %}1{% else %}0{% endif %}" data-max-mb="{{ pdf_max_mb }}">
   {% if pdf_message %}
     <div class="alert alert-success">{{ pdf_message }}</div>
   {% endif %}
@@ -27,10 +27,15 @@
     <iframe class="article-pdf-frame" data-src="{% url 'reviews:conducting:article_pdf' article.id %}" title="Full text of the study"
             style="width: 100%; height: 60vh; border: 1px solid #ddd;"></iframe>
   {% else %}
-    <div class="text-center" style="padding: 40px 0;">
-      <p class="text-muted">This study has no PDF yet. Upload its full text to read it here.</p>
-      <button type="button" class="btn btn-primary js-choose-pdf">
-        <span class="glyphicon glyphicon-upload"></span> Upload PDF
+    {# The whole area chooses the file when clicked, and takes it when dropped (so does the whole study window). #}
+    <div class="drop-area pdf-drop js-choose-pdf" role="button" tabindex="0" title="Drop the PDF here, or click to choose it">
+      <span class="glyphicon glyphicon-cloud-upload"></span>
+      <p class="drop-area-hint" style="margin-top: 10px;">
+        This study has no PDF yet. <strong>Drag its PDF here</strong> (from the browser's downloads or the Finder)
+        to read it here, or
+      </p>
+      <button type="button" class="btn btn-primary">
+        <span class="glyphicon glyphicon-upload"></span> Choose the PDF
       </button>
       <p class="help-block">PDF only, up to {{ pdf_max_mb }} MB. Any study may have one, whatever its status.</p>
     </div>

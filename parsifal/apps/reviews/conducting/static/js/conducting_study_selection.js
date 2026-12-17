@@ -319,6 +319,40 @@ $(function () {
   $(".source-tab-content").on("click", ".js-star", toggleStar);
   $("#modal-article").on("click", ".js-star", toggleStar);
 
+  /* A PDF dropped on a study's row is its full text: uploaded there, without opening the study. The list comes again
+     (with "Full text (PDF): missing", the study leaves it) and the row flashes. */
+  $.parsifal.dropFiles(".source-articles tbody tr[oid]", {
+    accept: ".pdf,application/pdf",
+    onFile: function (file) {
+      var row = $(this);
+      var articleId = row.attr("oid");
+      var data = new FormData();
+      data.append("pdf", file);
+      data.append("review-id", $("#review-id").val());
+      data.append("article-id", articleId);
+      data.append("csrfmiddlewaretoken", $(".source-tab-content table").attr("csrf-token"));
+      $.ajax({
+        url: '/reviews/conducting/article_pdf/upload/',
+        type: 'post',
+        data: data,
+        cache: false,
+        contentType: false,
+        processData: false,
+        beforeSend: function () { row.addClass("list-reloading"); },
+        success: function () {
+          loadList({}, function () {
+            var updated = $(".source-articles tbody tr[oid=" + articleId + "]").addClass("drop-done");
+            setTimeout(function () { updated.removeClass("drop-done"); }, 1500);
+          });
+        },
+        error: function (xhr) {
+          row.removeClass("list-reloading");
+          $.parsifal.alert("Could not upload the PDF", $.parsifal.requestError(xhr));
+        }
+      });
+    }
+  });
+
   $(".source-tab-content").on("click", ".js-starred-filter", function () {
     var button = $(this).toggleClass("active");
     button.attr("aria-pressed", button.hasClass("active") ? "true" : "false");

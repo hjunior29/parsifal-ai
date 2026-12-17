@@ -17,6 +17,7 @@
           <h3 class="panel-title">Import Studies</h3>
         </div>
         {% if review.sources.all %}
+          <p class="help-block"><span class="glyphicon glyphicon-cloud-upload"></span> Tip: drag a BibTeX export onto a source's row to import it there.</p>
           <table class="table table-v-align-middle" id="tbl-import-studies">
             <thead>
               <tr>
@@ -28,7 +29,7 @@
             </thead>
             <tbody>
               {% for source in sources %}
-                <tr>
+                <tr class="js-drop" title="Drop a BibTeX file on this row to import it into {{ source.source.name }}">
                   <td>{{ source.source.name }}</td>
                   <td>{{ source.imported }}</td>
                   <td>

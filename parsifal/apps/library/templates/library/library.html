@@ -35,7 +35,7 @@ Library · Parsifal
       {% include 'library/includes/menu.html' with reviews=reviews folder_form=folder_form %}
     </div>
     <div class="col-md-8 col-lg-9">
-      <div class="panel panel-default">
+      <div class="panel panel-default js-drop" data-drop-input="#input-bibtex" data-drop-hint="Drop the BibTeX file to import it into the library">
         <div class="panel-heading">
           <form action="" method="get" id="search-form">
             <input type="hidden" name="o" value="{{ order }}">
