@@ -64,7 +64,8 @@
       <strong>Filters:</strong>
       {% for chip in filter_chips %}
         <span class="filter-chip js-filter-chip{% if chip.active %} is-active{% endif %}" data-key="{{ chip.key }}" data-kind="{{ chip.kind }}"{% if chip.separator %} data-separator="{{ chip.separator }}"{% endif %}{% if chip.params %} data-low="{{ chip.params.0 }}" data-high="{{ chip.params.1 }}"{% endif %}>
-          <span class="filter-chip-label">{{ chip.label }}{% if chip.kind != "flag" %}:{% endif %}</span>
+          <span class="filter-chip-label">{{ chip.label }}</span>
+          {% if chip.kind != "flag" %}<span class="filter-chip-body">{% endif %}
           {% if chip.kind == "multi" %}
             {% for choice in chip.choices %}
               <label class="checkbox-inline"{% if choice.title %} title="{{ choice.title }}"{% endif %}>
@@ -86,11 +87,12 @@
           {% elif chip.kind == "text" %}
             <input type="text" class="form-control input-sm" value="{{ chip.value }}" aria-label="{{ chip.label }}">
           {% endif %}
-          <button type="button" class="close js-remove-filter" aria-label="Remove this filter" title="Remove this filter">&times;</button>
+          {% if chip.kind != "flag" %}</span>{% endif %}
+          <button type="button" class="filter-chip-remove js-remove-filter" aria-label="Remove this filter" title="Remove this filter">&times;</button>
         </span>
       {% endfor %}
       <span class="btn-group">
-        <button type="button" class="btn btn-default btn-sm dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+        <button type="button" class="btn btn-default dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
           <span class="glyphicon glyphicon-plus"></span> Filter <span class="caret"></span>
         </button>
         <ul class="dropdown-menu js-filter-menu">
@@ -104,7 +106,7 @@
           {% endfor %}
         </ul>
       </span>
-      <a href="#" class="btn btn-link btn-sm js-clear-filters">Clear filters</a>
+      <a href="#" class="btn btn-link js-clear-filters">Clear filters</a>
     </div>
     {% if review.is_rapid_review %}
       {% comment %}

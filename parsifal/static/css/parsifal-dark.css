@@ -483,3 +483,27 @@ html.theme-dark {
 .theme-dark .protocol-list > thead > tr > th {
   border-top-color: #3a3f44;
 }
+
+/* The study list's filter chips */
+
+.theme-dark .filter-chip {
+  background-color: #1b1e21;
+  border-color: #444a50;
+}
+
+.theme-dark .filter-chip-label {
+  background-color: #2d3135;
+  border-color: #444a50;
+  color: #d5d8dc;
+}
+
+.theme-dark .filter-chip-remove {
+  border-color: #444a50;
+  color: #8f969c;
+}
+
+.theme-dark .filter-chip-remove:hover,
+.theme-dark .filter-chip-remove:focus {
+  background-color: #383d42;
+  color: #ffffff;
+}
